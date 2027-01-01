@@ -1573,7 +1573,7 @@
     await setDoc(ref(), { data: JSON.stringify({ profiles: q.profiles, deleted: q.deleted || {} }), updatedAt: new Date().toISOString() });
     statusEl.textContent = 'Сақланди: ' + new Date().toLocaleTimeString();
   }
-  const failed = e => { statusEl.textContent = 'Булут хатоси: ' + (e.code || e.message); };
+  const failed = e => { showBar(true); statusEl.textContent = 'Булут хатоси: ' + (e.code || e.message); };
 
   async function sync() {
     const uid = currentUser.uid, got = await getDoc(ref());
@@ -1598,6 +1598,22 @@
     timer = setTimeout(() => saveToCloud().catch(failed), 1500);
   });
   btnSync.onclick = () => (ready ? saveToCloud() : sync()).catch(failed);
+
+  // булут панелини йиғиш
+  const bar = document.getElementById('cloudBar');
+  const fab = document.createElement('button');
+  fab.type = 'button'; fab.textContent = '☁'; fab.setAttribute('aria-label', 'Булут');
+  fab.style.cssText = 'position:fixed;right:8px;bottom:calc(80px + env(safe-area-inset-bottom,0px));width:40px;height:40px;border-radius:50%;background:#0b2e26;color:#f4d06f;border:1px solid #d4af37;font-size:20px;z-index:56;';
+  document.body.appendChild(fab);
+  let hideTimer;
+  const showBar = open => {
+    clearTimeout(hideTimer);
+    bar.style.display = open ? 'flex' : 'none';
+    fab.style.display = open ? 'none' : 'block';
+    if (open) hideTimer = setTimeout(() => showBar(false), 6000);
+  };
+  fab.onclick = () => showBar(true);
+  showBar(false);
 
   onAuthStateChanged(auth, user => {
     currentUser = user; ready = false; clearTimeout(timer);
