@@ -445,7 +445,8 @@
               <p id="cal-today-gregorian" class="text-base font-bold text-slate-800 dark:text-white mt-0.5">—</p>
               <p id="cal-today-hijri" class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">—</p>
             </div>
-            <select id="cal-city-select" class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-700/50 text-xs font-bold focus:outline-none">
+            <p class="w-full text-xs font-bold text-red-600" data-tr="Вақтлар тахминий! Саҳарлик, ифтор ва намоз учун расмий тақвимга қаранг (islom.uz).">Вақтлар тахминий! Саҳарлик, ифтор ва намоз учун расмий тақвимга қаранг (islom.uz).</p>
+<select id="cal-city-select" class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-700/50 text-xs font-bold focus:outline-none">
               <option value="Самарқанд">Самарқанд</option>
               <option value="Бухоро">Бухоро</option>
               <option value="Тошкент">Тошкент</option>
@@ -776,7 +777,7 @@
               <p><b>Витр:</b> «Энг аввалги қолган Витр намозининг 3 ракат вожибини ўқишни ният қилдим...»</p>
             </div>
             <ul class="list-disc pl-4 space-y-1">
-              <li><b>Соҳиби тартиб:</b> қазолар 5 тадан кам бўлса тартиб билан ўқилади; 6 та ва ундан кўп бўлса хоҳлаган вақтда (макруҳдан ташқари) ўқилаверади.</li>
+              <li><b>Соҳиби тартиб:</b> қазолар 5 тагача (5 ҳам киради) бўлса тартиб билан ўқилади; 6 та ва ундан кўп бўлса хоҳлаган вақтда (макруҳдан ташқари) ўқилаверади.</li>
               <li><b>Сафар (Қаср):</b> сафарда қолган 4 ракатли фарзлар уйда ҳам 2 ракат қазо қилинади. Уйда қолганлари эса сафарда ҳам 4 ракат ўқилади.</li>
               <li><b>Махфий ўқиш:</b> оила даврасида ёки масжидда қазоларни ичида (махфий) ўқиган афзал.</li>
             </ul>
@@ -884,10 +885,30 @@
           const raw = localStorage.getItem(DB_KEY);
           if (!raw) return { activeProfileId: null, script: 'cyr', profiles: {} };
           const p = JSON.parse(raw);
-          return { activeProfileId: p.activeProfileId || null, script: p.script === 'lat' ? 'lat' : 'cyr', profiles: p.profiles || {} };
+          return { deleted: p.deleted || {}, activeProfileId: p.activeProfileId || null, script: p.script === 'lat' ? 'lat' : 'cyr', profiles: p.profiles || {} };
         } catch { return { activeProfileId: null, script: 'cyr', profiles: {} }; }
       }
+      const snap = {};
+      const body = p => JSON.stringify({ ...p, updatedAt: 0 });
+      Object.values(db.profiles).forEach(p => snap[p.id] = body(p));
+      window.qazo = {
+        get: () => db,
+        set: (profiles, deleted) => {
+          db.profiles = profiles; db.deleted = deleted;
+          Object.values(profiles).forEach(p => snap[p.id] = body(p));
+          if (!profiles[db.activeProfileId]) db.activeProfileId = null;
+          localStorage.setItem(DB_KEY, JSON.stringify(db));
+          const p = getProfile();
+          if (p && !p.pin) activateProfile(p.id);
+          else if (!p || document.getElementById('auth-screen').classList.contains('hidden')) {
+            if (p) { syncProfileUI(); renderHome(); renderCalendar(); loadFastChecklistFromProfile(); }
+            else showAuthScreen(Object.keys(profiles).length ? 'select' : 'create', false);
+          } else renderAuthProfilesList();
+        }
+      };
       function saveDB() {
+        Object.values(db.profiles).forEach(p => { const b = body(p); if (snap[p.id] !== b) { p.updatedAt = Date.now(); snap[p.id] = b; } });
+        setTimeout(() => window.dispatchEvent(new Event('qazo-saved')), 0);
         try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch { showToast('Хотирага сақлашда хатолик!'); }
       }
       function getProfile() { return db.activeProfileId ? (db.profiles[db.activeProfileId] || null) : null; }
@@ -1433,7 +1454,7 @@
         document.getElementById('btn-delete-profile').addEventListener('click', () => {
           const p = getProfile(); if (!p) return;
           openModal({ title: 'Профилни ўчириш', bodyHtml: `<b>${escapeHtml(p.name)}</b> ${tr('профилини ўчирмоқчимисиз?')}`, confirmText: 'Ўчириш', isDanger: true, onConfirm: () => {
-            delete db.profiles[p.id]; const ids = Object.keys(db.profiles); db.activeProfileId = ids[0] || null; saveDB();
+            (db.deleted ||= {})[p.id] = Date.now(); delete db.profiles[p.id]; const ids = Object.keys(db.profiles); db.activeProfileId = ids[0] || null; saveDB();
             if (db.activeProfileId) activateProfile(db.activeProfileId); else showAuthScreen('create', false);
           }});
         });
@@ -1446,7 +1467,7 @@
     })();
   </script>
   <!-- PWA ва Firebase (Auth + Firestore) -->
-<div id="cloudBar" style="position:fixed;bottom:0;left:0;right:0;background:#0b2e26;color:#f4d06f;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:9999;font-family:sans-serif;font-size:13px;border-top:1px solid #d4af37;">
+<div id="cloudBar" style="position:fixed;bottom:calc(80px + env(safe-area-inset-bottom,0px));right:8px;max-width:95vw;border-radius:10px;background:#0b2e26;color:#f4d06f;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:55;font-family:sans-serif;font-size:13px;border-top:1px solid #d4af37;">
   <span id="cloudStatus">Булутга уланмаган</span>
   <div style="display:flex;gap:6px;">
     <button id="btnInstallPwa" style="display:none;background:#d4af37;color:#0b2e26;border:none;padding:6px 10px;border-radius:6px;font-weight:bold;cursor:pointer;">Ўрнатиш</button>
@@ -1532,7 +1553,7 @@
     try {
       await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPass.value);
       modal.style.display = 'none';
-    } catch (e) { errEl.textContent = 'Хато: email ёки пароль нотўғри'; }
+    } catch (e) { errEl.textContent = 'Кириб бўлмади: ' + e.code; }
   };
 
   document.getElementById('btnDoReg').onclick = async () => {
@@ -1540,45 +1561,50 @@
     try {
       await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPass.value);
       modal.style.display = 'none';
-    } catch (e) { errEl.textContent = 'Хато: пароль камида 6 белги ёки email банд'; }
+    } catch (e) { errEl.textContent = 'Рўйхатдан ўтиб бўлмади: ' + e.code; }
   };
 
+  let ready = false, timer = null;
+  const ref = () => doc(db, 'users', currentUser.uid);
+
   async function saveToCloud() {
-    if (!currentUser) return;
-    const raw = localStorage.getItem(STORAGE_KEY) || '{}';
-    await setDoc(doc(db, 'users', currentUser.uid), {
-      data: raw,
-      updatedAt: new Date().toISOString()
-    });
+    if (!currentUser || !ready) return;
+    const q = window.qazo.get();
+    await setDoc(ref(), { data: JSON.stringify({ profiles: q.profiles, deleted: q.deleted || {} }), updatedAt: new Date().toISOString() });
     statusEl.textContent = 'Сақланди: ' + new Date().toLocaleTimeString();
   }
+  const failed = e => { statusEl.textContent = 'Булут хатоси: ' + (e.code || e.message); };
 
-  btnSync.onclick = () => saveToCloud().catch(() => {
-    statusEl.textContent = 'Сақлашда хатолик';
+  async function sync() {
+    const uid = currentUser.uid, got = await getDoc(ref());
+    const cloud = got.exists() ? JSON.parse(got.data().data || '{}') : {};
+    const q = window.qazo.get(), owner = localStorage.getItem('qazo_owner');
+    const other = owner && owner !== uid;
+    if (other) localStorage.setItem('qazo_backup_' + owner, JSON.stringify(q));
+    const profiles = other ? {} : { ...q.profiles };
+    const deleted = { ...(other ? {} : q.deleted), ...cloud.deleted };
+    for (const [id, p] of Object.entries(cloud.profiles || {}))
+      if (!profiles[id] || (p.updatedAt || 0) >= (profiles[id].updatedAt || 0)) profiles[id] = p;
+    for (const id in deleted)
+      if (profiles[id] && (profiles[id].updatedAt || 0) <= deleted[id]) delete profiles[id];
+    localStorage.setItem('qazo_owner', uid);
+    window.qazo.set(profiles, deleted);
+    ready = true;
+    await saveToCloud();
+  }
+
+  window.addEventListener('qazo-saved', () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => saveToCloud().catch(failed), 1500);
   });
+  btnSync.onclick = () => (ready ? saveToCloud() : sync()).catch(failed);
 
-  onAuthStateChanged(auth, async (user) => {
-    currentUser = user;
-    if (user) {
-      statusEl.textContent = user.email;
-      btnAuth.textContent = 'Чиқиш';
-      btnSync.style.display = 'inline-block';
-      try {
-        const snap = await getDoc(doc(db, 'users', user.uid));
-        if (snap.exists() && snap.data().data) {
-          localStorage.setItem(STORAGE_KEY, snap.data().data);
-          statusEl.textContent = 'Юкланди: ' + user.email;
-        } else {
-          await saveToCloud();
-        }
-      } catch (e) {
-        statusEl.textContent = 'Firestore рухсатини текширинг';
-      }
-    } else {
-      statusEl.textContent = 'Булутга уланмаган';
-      btnAuth.textContent = 'Кириш / Рўйхатдан ўтиш';
-      btnSync.style.display = 'none';
-    }
+  onAuthStateChanged(auth, user => {
+    currentUser = user; ready = false; clearTimeout(timer);
+    btnAuth.textContent = user ? 'Чиқиш' : 'Кириш / Рўйхатдан ўтиш';
+    btnSync.style.display = user ? 'inline-block' : 'none';
+    statusEl.textContent = user ? user.email : 'Булутга уланмаган';
+    if (user) sync().catch(failed);
   });
 </script>
 </body>

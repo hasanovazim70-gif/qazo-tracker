@@ -1,5 +1,5 @@
 
-const CACHE_NAME = 'qazo-tracker-v5';
+const CACHE_NAME = 'qazo-tracker-v6';
 const ASSETS = [
   './',
   './index.html',
