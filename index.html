@@ -1,6 +1,8 @@
 <!DOCTYPE html>
 <html lang="uz" class="light">
 <head>
+  <link rel="manifest" href="./manifest.json">
+<meta name="theme-color" content="#0b2e26">
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Қазо Намоз ва Рўза Трекер v4.0</title>
@@ -1443,5 +1445,141 @@
       window.addEventListener('DOMContentLoaded', init);
     })();
   </script>
+  <!-- PWA ва Firebase (Auth + Firestore) -->
+<div id="cloudBar" style="position:fixed;bottom:0;left:0;right:0;background:#0b2e26;color:#f4d06f;padding:10px 14px;display:flex;align-items:center;justify-content:space-between;gap:8px;z-index:9999;font-family:sans-serif;font-size:13px;border-top:1px solid #d4af37;">
+  <span id="cloudStatus">Булутга уланмаган</span>
+  <div style="display:flex;gap:6px;">
+    <button id="btnInstallPwa" style="display:none;background:#d4af37;color:#0b2e26;border:none;padding:6px 10px;border-radius:6px;font-weight:bold;cursor:pointer;">Ўрнатиш</button>
+    <button id="btnCloudAuth" style="background:#155e4d;color:#fff;border:1px solid #d4af37;padding:6px 10px;border-radius:6px;cursor:pointer;">Кириш / Рўйхатдан ўтиш</button>
+    <button id="btnCloudSync" style="display:none;background:#d4af37;color:#0b2e26;border:none;padding:6px 10px;border-radius:6px;font-weight:bold;cursor:pointer;">Сақлаш</button>
+  </div>
+</div>
+
+<!-- Кириш / Рўйхатдан ўтиш ойнаси -->
+<div id="authModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:10000;align-items:center;justify-content:center;padding:16px;">
+  <div style="background:#103c32;color:#fff;padding:20px;border-radius:12px;border:1px solid #d4af37;width:100%;max-width:340px;font-family:sans-serif;">
+    <h3 style="margin:0 0 12px;color:#f4d06f;">Булутли аккаунт (Firebase)</h3>
+    <input id="authEmail" type="email" placeholder="Email (масалан: name@gmail.com)" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:none;box-sizing:border-box;">
+    <input id="authPass" type="password" placeholder="Пароль (камида 6 белги)" style="width:100%;padding:10px;margin-bottom:12px;border-radius:6px;border:none;box-sizing:border-box;">
+    <div id="authErr" style="color:#ff8a8a;font-size:12px;margin-bottom:8px;"></div>
+    <div style="display:flex;gap:8px;">
+      <button id="btnDoLogin" style="flex:1;background:#d4af37;color:#0b2e26;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer;">Кириш</button>
+      <button id="btnDoReg" style="flex:1;background:#1d6f5c;color:#fff;border:1px solid #d4af37;padding:10px;border-radius:6px;cursor:pointer;">Рўйхатдан ўтиш</button>
+    </div>
+    <button id="btnCloseAuth" style="width:100%;margin-top:8px;background:transparent;color:#ccc;border:none;padding:6px;cursor:pointer;">Ёпиш</button>
+  </div>
+</div>
+
+<script type="module">
+  import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+  const firebaseConfig = {
+    apiKey: "AIzaSyBtxKYLFrnEB7jbUCpGcHQH_UeaxntXUVc",
+    authDomain: "qazo-tracker.firebaseapp.com",
+    projectId: "qazo-tracker",
+    storageBucket: "qazo-tracker.firebasestorage.app",
+    messagingSenderId: "601797737882",
+    appId: "1:601797737882:web:b8f50bcf3f5babfe8ece23",
+    measurementId: "G-KY4HMBT703"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const auth = getAuth(app);
+  const db = getFirestore(app);
+
+  // PWA рўйхатдан ўтказиш
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+  let deferredPrompt;
+  const btnInstall = document.getElementById('btnInstallPwa');
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    deferredPrompt = e;
+    btnInstall.style.display = 'inline-block';
+  });
+  btnInstall.onclick = async () => {
+    if (!deferredPrompt) return;
+    deferredPrompt.prompt();
+    await deferredPrompt.userChoice;
+    deferredPrompt = null;
+    btnInstall.style.display = 'none';
+  };
+
+  const statusEl = document.getElementById('cloudStatus');
+  const btnAuth = document.getElementById('btnCloudAuth');
+  const btnSync = document.getElementById('btnCloudSync');
+  const modal = document.getElementById('authModal');
+  const errEl = document.getElementById('authErr');
+  const STORAGE_KEY = 'qazo_tracker_v4_data';
+
+  let currentUser = null;
+
+  btnAuth.onclick = () => {
+    if (currentUser) {
+      if (confirm('Аккаунтдан чиқасизми?')) signOut(auth);
+    } else {
+      errEl.textContent = '';
+      modal.style.display = 'flex';
+    }
+  };
+  document.getElementById('btnCloseAuth').onclick = () => modal.style.display = 'none';
+
+  document.getElementById('btnDoLogin').onclick = async () => {
+    errEl.textContent = '';
+    try {
+      await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPass.value);
+      modal.style.display = 'none';
+    } catch (e) { errEl.textContent = 'Хато: email ёки пароль нотўғри'; }
+  };
+
+  document.getElementById('btnDoReg').onclick = async () => {
+    errEl.textContent = '';
+    try {
+      await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPass.value);
+      modal.style.display = 'none';
+    } catch (e) { errEl.textContent = 'Хато: пароль камида 6 белги ёки email банд'; }
+  };
+
+  async function saveToCloud() {
+    if (!currentUser) return;
+    const raw = localStorage.getItem(STORAGE_KEY) || '{}';
+    await setDoc(doc(db, 'users', currentUser.uid), {
+      data: raw,
+      updatedAt: new Date().toISOString()
+    });
+    statusEl.textContent = 'Сақланди: ' + new Date().toLocaleTimeString();
+  }
+
+  btnSync.onclick = () => saveToCloud().catch(() => {
+    statusEl.textContent = 'Сақлашда хатолик';
+  });
+
+  onAuthStateChanged(auth, async (user) => {
+    currentUser = user;
+    if (user) {
+      statusEl.textContent = user.email;
+      btnAuth.textContent = 'Чиқиш';
+      btnSync.style.display = 'inline-block';
+      try {
+        const snap = await getDoc(doc(db, 'users', user.uid));
+        if (snap.exists() && snap.data().data) {
+          localStorage.setItem(STORAGE_KEY, snap.data().data);
+          statusEl.textContent = 'Юкланди: ' + user.email;
+        } else {
+          await saveToCloud();
+        }
+      } catch (e) {
+        statusEl.textContent = 'Firestore рухсатини текширинг';
+      }
+    } else {
+      statusEl.textContent = 'Булутга уланмаган';
+      btnAuth.textContent = 'Кириш / Рўйхатдан ўтиш';
+      btnSync.style.display = 'none';
+    }
+  });
+</script>
 </body>
 </html>
