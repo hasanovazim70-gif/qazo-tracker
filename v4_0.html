@@ -1,0 +1,1447 @@
+<!DOCTYPE html>
+<html lang="uz" class="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Қазо Намоз ва Рўза Трекер v4.0</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            emerald: {
+              50: '#ecfdf5', 100: '#d1fae5', 200: '#a7f3d0', 500: '#10b981',
+              600: '#146c43', 700: '#0f5132', 800: '#0b3d26', 900: '#072a1a', 950: '#041a10'
+            },
+            gold: {
+              50: '#fdfbf2', 100: '#faf2d6', 300: '#e8d27a', 400: '#dfc04e',
+              500: '#d4af37', 600: '#b89423', 700: '#917317'
+            }
+          },
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'Segoe UI', 'Roboto', 'sans-serif']
+          }
+        }
+      }
+    };
+  </script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    * { -webkit-tap-highlight-color: transparent; }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      overscroll-behavior-y: none;
+    }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-thumb { background: rgba(15, 81, 50, 0.28); border-radius: 9999px; }
+    .safe-bottom { padding-bottom: max(0.65rem, env(safe-area-inset-bottom)); }
+    .islamic-pattern {
+      background-image: radial-gradient(rgba(212, 175, 55, 0.16) 1px, transparent 1px);
+      background-size: 16px 16px;
+    }
+    .btn-press { transition: transform 0.12s ease, opacity 0.15s ease; }
+    .btn-press:active { transform: scale(0.96); }
+    .tab-fade { animation: fadeIn 0.2s ease-out; }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(5px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    .accordion-content {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows 0.25s ease-out;
+    }
+    .accordion-item.open .accordion-content {
+      grid-template-rows: 1fr;
+    }
+    .accordion-inner { overflow: hidden; }
+    .accordion-item.open .accordion-chevron { transform: rotate(180deg); }
+  </style>
+</head>
+<body class="bg-slate-100 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen transition-colors duration-200">
+
+  <!-- ===================== AUTH / PROFILE OVERLAY ===================== -->
+  <div id="auth-screen" class="fixed inset-0 z-50 bg-slate-100 dark:bg-slate-950 flex items-center justify-center p-4 overflow-y-auto hidden">
+    <div class="w-full max-w-md bg-white dark:bg-slate-900 rounded-3xl shadow-2xl border border-slate-200/80 dark:border-slate-800 overflow-hidden my-auto">
+      <div class="bg-gradient-to-br from-[#0f5132] via-[#146c43] to-[#0b3d26] text-white p-6 text-center islamic-pattern">
+        <div class="w-14 h-14 mx-auto rounded-2xl bg-white/10 backdrop-blur flex items-center justify-center border border-[#d4af37]/40 mb-3 shadow-lg">
+          <svg class="w-8 h-8 text-[#d4af37]" fill="currentColor" viewBox="0 0 24 24">
+            <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+          </svg>
+        </div>
+        <h1 class="text-xl font-extrabold tracking-tight" data-tr="Қазо Намоз ва Рўза Трекер">Қазо Намоз ва Рўза Трекер</h1>
+        <p class="text-xs text-emerald-100/90 mt-1" data-tr="Оилавий профиллар билан қулай ва аниқ ҳисоб-китоб">Оилавий профиллар билан қулай ва аниқ ҳисоб-китоб</p>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+          <button id="auth-tab-select" type="button" class="py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-[#0f5132] dark:text-[#d4af37] shadow-sm transition" data-tr="Профиль танлаш">Профиль танлаш</button>
+          <button id="auth-tab-create" type="button" class="py-2 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition" data-tr="Янги профиль">Янги профиль</button>
+        </div>
+
+        <div id="auth-panel-select" class="space-y-3">
+          <p class="text-xs font-semibold text-slate-500 dark:text-slate-400" data-tr="Қурилмадаги профиллар:">Қурилмадаги профиллар:</p>
+          <div id="auth-profiles-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+          <div id="auth-pin-prompt" class="hidden pt-2 border-t border-slate-100 dark:border-slate-800 space-y-2">
+            <p class="text-xs font-bold text-slate-700 dark:text-slate-200" data-tr="PIN-кодни киритинг:">PIN-кодни киритинг:</p>
+            <div class="flex gap-2">
+              <input id="auth-pin-input" type="password" inputmode="numeric" maxlength="4" placeholder="••••" class="flex-1 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold tracking-[0.4em] focus:outline-none focus:ring-2 focus:ring-[#0f5132]" />
+              <button id="auth-pin-submit" type="button" class="px-5 py-2.5 rounded-xl bg-[#0f5132] text-white text-xs font-bold btn-press" data-tr="Кириш">Кириш</button>
+            </div>
+            <p id="auth-pin-error" class="text-[11px] text-red-500 font-semibold hidden"></p>
+          </div>
+          <button id="auth-close-btn" type="button" class="w-full py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold hidden btn-press" data-tr="Бекор қилиш">Бекор қилиш</button>
+        </div>
+
+        <form id="auth-panel-create" class="space-y-3 hidden">
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Исм (масалан: Алишер, Онажон...)">Исм (масалан: Алишер, Онажон...)</label>
+            <input id="reg-name" type="text" required maxlength="30" placeholder="Исм..." class="w-full px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-medium focus:outline-none focus:ring-2 focus:ring-[#0f5132]" />
+          </div>
+          <div class="grid grid-cols-2 gap-2.5">
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Жинс">Жинс</label>
+              <select id="reg-gender" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-[#0f5132]">
+                <option value="male" data-tr="Эркак">Эркак</option>
+                <option value="female" data-tr="Аёл">Аёл</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="PIN (ихтиёрий, 4 рақам)">PIN (ихтиёрий, 4 рақам)</label>
+              <input id="reg-pin" type="password" inputmode="numeric" maxlength="4" placeholder="1234" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-bold tracking-widest focus:outline-none focus:ring-2 focus:ring-[#0f5132]" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1.5" data-tr="Намозлар тартиби">Намозлар тартиби</label>
+            <div class="grid grid-cols-1 gap-2">
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                <input type="radio" name="regMode" value="6" checked class="w-4 h-4 accent-[#0f5132]" />
+                <div>
+                  <p class="text-xs font-bold text-slate-800 dark:text-white" data-tr="6 намоз (Витр билан — Ҳанафий)">6 намоз (Витр билан — Ҳанафий)</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400" data-tr="Бомдод, Пешин, Аср, Шом, Хуфтон, Витр">Бомдод, Пешин, Аср, Шом, Хуфтон, Витр</p>
+                </div>
+              </label>
+              <label class="flex items-center gap-2.5 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer hover:bg-slate-50 dark:hover:bg-slate-800/60">
+                <input type="radio" name="regMode" value="5" class="w-4 h-4 accent-[#0f5132]" />
+                <div>
+                  <p class="text-xs font-bold text-slate-800 dark:text-white" data-tr="5 намоз (фақат фарзлар)">5 намоз (фақат фарзлар)</p>
+                  <p class="text-[10px] text-slate-500 dark:text-slate-400" data-tr="Бомдод, Пешин, Аср, Шом, Хуфтон">Бомдод, Пешин, Аср, Шом, Хуфтон</p>
+                </div>
+              </label>
+            </div>
+          </div>
+          <button type="submit" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#0f5132] to-[#146c43] text-white text-sm font-bold shadow-md btn-press" data-tr="Профиль яратиш ва бошлаш">Профиль яратиш ва бошлаш</button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MAIN SHELL ===================== -->
+  <div id="app-shell" class="min-h-screen flex flex-col lg:flex-row">
+
+    <!-- Desktop Sidebar -->
+    <aside class="hidden lg:flex lg:flex-col lg:w-64 bg-white dark:bg-slate-900 border-r border-slate-200 dark:border-slate-800 sticky top-0 h-screen shrink-0 z-30">
+      <div class="bg-gradient-to-br from-[#0f5132] to-[#0b3d26] text-white p-5 islamic-pattern">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-white/10 flex items-center justify-center border border-[#d4af37]/40">
+            <svg class="w-6 h-6 text-[#d4af37]" fill="currentColor" viewBox="0 0 24 24">
+              <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+            </svg>
+          </div>
+          <div>
+            <h1 class="text-sm font-extrabold leading-tight" data-tr="Қазо Трекер">Қазо Трекер</h1>
+            <p id="sidebar-date" class="text-[11px] text-emerald-100/90 mt-0.5">—</p>
+          </div>
+        </div>
+      </div>
+
+      <nav class="flex-1 p-3 space-y-1 overflow-y-auto">
+        <button data-tab="home" class="nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span data-tr="Асосий">Асосий</span>
+        </button>
+        <button data-tab="calc" class="nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <span data-tr="Ҳисоблаш">Ҳисоблаш</span>
+        </button>
+        <button data-tab="calendar" class="nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span data-tr="Календарь">Календарь</span>
+        </button>
+        <button data-tab="guide" class="nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span data-tr="Қўлланма">Қўлланма</span>
+        </button>
+        <button data-tab="bonus" class="nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+          <span data-tr="Тасбеҳ & Қўшимча">Тасбеҳ & Қўшимча</span>
+        </button>
+        <button data-tab="settings" class="nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span data-tr="Созламалар">Созламалар</span>
+        </button>
+      </nav>
+
+      <div class="p-3 border-t border-slate-200 dark:border-slate-800 space-y-2">
+        <button id="sidebar-profile-btn" type="button" class="w-full flex items-center gap-2.5 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 transition btn-press text-left">
+          <div class="w-8 h-8 rounded-full bg-[#0f5132] text-[#d4af37] flex items-center justify-center text-xs font-extrabold shrink-0" id="sidebar-avatar">А</div>
+          <div class="min-w-0 flex-1">
+            <p id="sidebar-user-name" class="text-xs font-bold truncate">—</p>
+            <p class="text-[10px] text-slate-500 dark:text-slate-400" data-tr="Профилни алмаштириш">Профилни алмаштириш</p>
+          </div>
+        </button>
+        <div class="grid grid-cols-2 gap-1.5">
+          <button id="sidebar-script-btn" type="button" class="py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-[#d4af37] text-[11px] font-bold btn-press">Lotincha</button>
+          <button id="sidebar-theme-btn" type="button" class="py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-[11px] font-bold text-slate-700 dark:text-[#d4af37] btn-press" data-tr="Мавзу">Мавзу</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="flex-1 flex flex-col min-w-0">
+
+      <!-- Mobile Header -->
+      <header class="lg:hidden sticky top-0 z-30 bg-gradient-to-r from-[#0f5132] to-[#146c43] text-white px-4 py-3 shadow-md islamic-pattern">
+        <div class="max-w-3xl mx-auto flex items-center justify-between gap-2">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-xl bg-white/10 backdrop-blur flex items-center justify-center border border-[#d4af37]/40 shrink-0">
+              <svg class="w-5 h-5 text-[#d4af37]" fill="currentColor" viewBox="0 0 24 24">
+                <path d="M12 3a9 9 0 1 0 9 9c0-.46-.04-.92-.1-1.36a5.389 5.389 0 0 1-4.4 2.26 5.403 5.403 0 0 1-3.14-9.8c-.44-.06-.9-.1-1.36-.1z"/>
+              </svg>
+            </div>
+            <div class="min-w-0">
+              <h1 class="text-sm font-bold leading-tight truncate" data-tr="Қазо Трекер">Қазо Трекер</h1>
+              <p id="header-date" class="text-[11px] text-emerald-100/90 font-medium truncate">—</p>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="header-script-btn" type="button" class="px-2 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 text-[11px] font-bold btn-press">Lot</button>
+            <button id="header-profile-btn" type="button" class="px-2.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 border border-white/20 flex items-center gap-1 text-xs font-semibold btn-press">
+              <svg class="w-3.5 h-3.5 text-[#d4af37]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>
+              <span id="header-user-name" class="max-w-[65px] truncate">Профиль</span>
+            </button>
+            <button id="theme-toggle-top" type="button" aria-label="Theme" class="w-8 h-8 rounded-xl bg-white/15 hover:bg-white/25 flex items-center justify-center border border-white/20 btn-press">
+              <svg class="w-4 h-4 text-[#d4af37] hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364-.707-.707M6.343 6.343l-.707-.707m12.728 0-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 1 1-8 0 4 4 0 0 1 8 0Z"/></svg>
+              <svg class="w-4 h-4 text-[#d4af37] block dark:hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <!-- Main Scrollable Content -->
+      <main class="flex-1 w-full max-w-3xl mx-auto px-4 pt-4 pb-24 lg:pb-10 space-y-4">
+
+        <!-- ==================== TAB 1: АСОСИЙ ==================== -->
+        <section id="tab-home" class="tab-fade space-y-4">
+          <div id="makruh-banner" class="rounded-2xl p-3 flex items-center justify-between gap-3 border shadow-sm"></div>
+
+          <div id="onboarding-banner" class="hidden bg-amber-50 dark:bg-amber-950/40 border border-[#d4af37]/60 rounded-2xl p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <p class="text-xs font-bold text-amber-900 dark:text-[#d4af37]" data-tr="Хуш келибсиз! Қазоларингизни киритинг">Хуш келибсиз! Қазоларингизни киритинг</p>
+              <p class="text-[11px] text-amber-800/90 dark:text-amber-200/80 mt-0.5" data-tr="Ўқилмаган йиллар ва тутилмаган рўзаларни «Ҳисоблаш» бўлимида осон киритишингиз мумкин.">Ўқилмаган йиллар ва тутилмаган рўзаларни «Ҳисоблаш» бўлимида осон киритишингиз мумкин.</p>
+            </div>
+            <button type="button" onclick="switchTab('calc')" class="px-4 py-2 rounded-xl bg-[#d4af37] text-slate-950 text-xs font-extrabold shrink-0 btn-press shadow-sm" data-tr="Ҳисоблашга ўтиш">Ҳисоблашга ўтиш</button>
+          </div>
+
+          <!-- Progress Card -->
+          <div class="bg-gradient-to-br from-[#0f5132] via-[#146c43] to-[#0b3d26] text-white rounded-2xl p-4 sm:p-5 shadow-lg islamic-pattern">
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="space-y-1.5 flex-1 min-w-[200px]">
+                <div class="flex items-center gap-2 flex-wrap">
+                  <p id="greeting-text" class="text-xs font-semibold text-[#e8d27a]">—</p>
+                  <span id="streak-badge" class="px-2 py-0.5 rounded-full bg-white/10 border border-[#d4af37]/40 text-[10px] font-bold text-[#e8d27a]">🔥 0 кун</span>
+                </div>
+                <div class="flex items-baseline gap-2">
+                  <span id="summary-percent" class="text-3xl sm:text-4xl font-extrabold">0%</span>
+                  <span class="text-xs text-emerald-100/90 font-medium" data-tr="умумий бажарилди">умумий бажарилди</span>
+                </div>
+                <div class="w-full h-2.5 bg-black/25 rounded-full overflow-hidden">
+                  <div id="summary-bar" class="h-full bg-gradient-to-r from-[#d4af37] to-[#e8d27a] rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+              </div>
+              <span id="summary-mode-badge" class="px-3 py-1 rounded-full text-[11px] font-semibold bg-white/10 border border-[#d4af37]/40 text-[#e8d27a] shrink-0">6 вақт (Витр билан)</span>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center bg-black/20 rounded-xl p-2.5 mt-3.5">
+              <div>
+                <p class="text-[10px] text-emerald-100/80" data-tr="Бажарилган">Бажарилган</p>
+                <p id="summary-completed" class="text-base font-extrabold text-[#e8d27a]">0</p>
+              </div>
+              <div class="border-x border-white/15">
+                <p class="text-[10px] text-emerald-100/80" data-tr="Жами қолган">Жами қолган</p>
+                <p id="summary-remaining" class="text-base font-extrabold text-white">0</p>
+              </div>
+              <div>
+                <p class="text-[10px] text-emerald-100/80" data-tr="Бугун">Бугун</p>
+                <p id="summary-today" class="text-base font-extrabold text-emerald-200">0</p>
+              </div>
+            </div>
+
+            <div class="mt-3 pt-3 border-t border-white/15 flex flex-wrap items-center justify-between gap-2 text-xs">
+              <div class="flex items-center gap-2">
+                <span class="text-emerald-100/90" data-tr="Кунлик режа:">Кунлик режа:</span>
+                <span id="summary-plan-label" class="font-bold text-white">6</span>
+              </div>
+              <div>
+                <span class="text-emerald-100/80" data-tr="Тугаш санаси:">Тугаш санаси:</span>
+                <span id="summary-estimate" class="font-bold text-[#e8d27a] ml-1">—</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Action Buttons -->
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button id="btn-complete-full-day" type="button" class="py-3 px-4 rounded-2xl bg-gradient-to-r from-[#d4af37] to-[#b89423] text-slate-950 text-xs sm:text-sm font-extrabold shadow-md btn-press flex items-center justify-center gap-2">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+              <span data-tr="1 кунлик қазони ўқидим">1 кунлик қазони ўқидим</span>
+            </button>
+            <button id="btn-undo-action" type="button" disabled class="py-3 px-4 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-bold shadow-sm btn-press flex items-center justify-center gap-2 disabled:opacity-45 disabled:cursor-not-allowed">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 10h10a5 5 0 015 5v2M3 10l4-4m-4 4l4 4"/></svg>
+              <span data-tr="Орқага қайтариш (Undo)">Орқага қайтариш (Undo)</span>
+            </button>
+          </div>
+
+          <!-- Prayers List -->
+          <div class="flex items-center justify-between px-1">
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200" data-tr="Қазо намозлар">Қазо намозлар</h2>
+            <span class="text-[11px] text-slate-500 dark:text-slate-400" data-tr="Ўқилганда «-1» босинг">Ўқилганда «-1» босинг</span>
+          </div>
+          <div id="prayers-list" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+
+          <!-- Safar (Qasr) Section -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden">
+            <button id="btn-toggle-safar" type="button" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+              <div class="flex items-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full bg-[#146c43]"></span>
+                <span class="text-sm font-bold text-slate-800 dark:text-white" data-tr="Сафар (Қаср) намозлари (2 ракат)">Сафар (Қаср) намозлари (2 ракат)</span>
+                <span id="safar-total-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 dark:bg-emerald-950/60 text-[#0f5132] dark:text-emerald-300">0</span>
+              </div>
+              <svg id="safar-chevron" class="w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+            </button>
+            <div id="safar-container" class="hidden px-4 pb-4 pt-2 grid grid-cols-1 sm:grid-cols-3 gap-2.5 border-t border-slate-100 dark:border-slate-800"></div>
+          </div>
+
+          <!-- Fasting Card -->
+          <div class="pt-1">
+            <h2 class="text-sm font-bold text-slate-700 dark:text-slate-200 px-1 mb-2" data-tr="Қазо рўза">Қазо рўза</h2>
+            <div id="fast-card-container"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: ҲИСОБЛАШ ==================== -->
+        <section id="tab-calc" class="tab-fade hidden space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-800 dark:text-white" data-tr="Ўқилмаган намозларни ҳисоблаш">Ўқилмаган намозларни ҳисоблаш</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-tr="Муддатни киритинг — дастур аниқ ҳисоблаб беради.">Муддатни киритинг — дастур аниқ ҳисоблаб беради.</p>
+            </div>
+            <div class="grid grid-cols-2 gap-1.5 bg-slate-100 dark:bg-slate-800 p-1 rounded-xl">
+              <button id="calc-method-duration" type="button" class="py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-[#0f5132] dark:text-[#d4af37] shadow-sm transition" data-tr="А) Йил / Ой / Кун">А) Йил / Ой / Кун</button>
+              <button id="calc-method-range" type="button" class="py-2 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400 transition" data-tr="Б) Йиллар оралиғи">Б) Йиллар оралиғи</button>
+            </div>
+            <div id="calc-panel-duration" class="grid grid-cols-3 gap-2.5">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Йил">Йил</label>
+                <input id="calc-years" type="number" min="0" max="100" value="0" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Ой">Ой</label>
+                <input id="calc-months" type="number" min="0" max="11" value="0" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Кун">Кун</label>
+                <input id="calc-days" type="number" min="0" max="30" value="0" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold" />
+              </div>
+            </div>
+            <div id="calc-panel-range" class="grid grid-cols-2 gap-2.5 hidden">
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Бошланган йил">Бошланган йил</label>
+                <input id="calc-start-year" type="number" min="1950" max="2035" value="2015" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1" data-tr="Тугаган йил">Тугаган йил</label>
+                <input id="calc-end-year" type="number" min="1950" max="2035" value="2023" class="w-full px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-base font-bold" />
+              </div>
+            </div>
+            <div class="bg-rose-50/70 dark:bg-rose-950/25 border border-rose-200/70 dark:border-rose-800/40 rounded-xl p-3 space-y-2">
+              <label class="flex items-center gap-2.5 cursor-pointer">
+                <input id="calc-excused-toggle" type="checkbox" class="w-4 h-4 accent-rose-600" />
+                <span class="text-xs font-bold text-rose-900 dark:text-rose-200" data-tr="Аёллар учун узр кунларини айириб ташлаш">Аёллар учун узр кунларини айириб ташлаш</span>
+              </label>
+              <div id="calc-excused-body" class="hidden space-y-1.5 pt-1">
+                <div class="flex items-center gap-2">
+                  <span class="text-xs text-rose-800 dark:text-rose-300" data-tr="Ҳар ойда ўртача:">Ҳар ойда ўртача:</span>
+                  <input id="calc-excused-days" type="number" min="1" max="15" value="6" class="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-700 text-center text-xs font-bold" />
+                  <span class="text-xs text-rose-800 dark:text-rose-300" data-tr="кун">кун</span>
+                </div>
+                <p class="text-[11px] text-rose-700/90 dark:text-rose-200/80" data-tr="Узр кунларидаги НАМОЗЛАРНИНГ қазоси ўқилмайди, фақат Рамазон РЎЗАСИнинг қазоси тутилади.">Узр кунларидаги НАМОЗЛАРНИНГ қазоси ўқилмайди, фақат Рамазон РЎЗАСИнинг қазоси тутилади.</p>
+              </div>
+            </div>
+            <div class="bg-emerald-50/80 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl p-3 space-y-1.5 text-xs">
+              <div class="flex justify-between"><span data-tr="Жами ҳисобланган кунлар:">Жами ҳисобланган кунлар:</span><span id="calc-preview-days" class="font-bold">0</span></div>
+              <div class="flex justify-between"><span data-tr="Ҳар бир намоз учун:">Ҳар бир намоз учун:</span><span id="calc-preview-each" class="font-bold text-[#0f5132] dark:text-emerald-300">0</span></div>
+              <div class="flex justify-between"><span id="calc-preview-total-label">Жами намозлар:</span><span id="calc-preview-total" class="font-extrabold text-[#0f5132] dark:text-[#d4af37]">0</span></div>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-semibold">
+                <input type="radio" name="calcPrayerApplyMode" value="replace" checked class="w-4 h-4 accent-[#0f5132]" />
+                <span data-tr="Янгидан ўрнатиш">Янгидан ўрнатиш</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-semibold">
+                <input type="radio" name="calcPrayerApplyMode" value="add" class="w-4 h-4 accent-[#0f5132]" />
+                <span data-tr="Жами сонга қўшиш">Жами сонга қўшиш</span>
+              </label>
+            </div>
+            <button id="calc-apply-prayers-btn" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#0f5132] to-[#146c43] text-white font-bold text-sm shadow-md btn-press" data-tr="Намоз қазоларини сақлаш">Намоз қазоларини сақлаш</button>
+          </div>
+
+          <!-- Yearly Fasting Checklist -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
+            <div>
+              <h2 class="text-base font-bold text-slate-800 dark:text-white" data-tr="Йилма-йил рўза рўйхати">Йилма-йил рўза рўйхати</h2>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5" data-tr="Ҳар бир йил бўйича тутилмаган Рамазон кунларини киритинг.">Ҳар бир йил бўйича тутилмаган Рамазон кунларини киритинг.</p>
+            </div>
+            <div class="flex flex-wrap items-end gap-2">
+              <div class="flex-1 min-w-[85px]">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" data-tr="Бошланган йил">Бошланган йил</label>
+                <input id="fast-range-start" type="number" min="1950" max="2035" value="2018" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xs font-bold" />
+              </div>
+              <div class="flex-1 min-w-[85px]">
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" data-tr="Тугаган йил">Тугаган йил</label>
+                <input id="fast-range-end" type="number" min="1950" max="2035" value="2026" class="w-full px-2.5 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xs font-bold" />
+              </div>
+              <button id="btn-generate-fast-years" type="button" class="px-4 py-2 rounded-xl bg-amber-100 dark:bg-amber-900/40 text-amber-900 dark:text-[#d4af37] text-xs font-bold border border-[#d4af37]/50 btn-press" data-tr="Рўйхат тузиш">Рўйхат тузиш</button>
+            </div>
+            <div id="fast-years-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2 max-h-60 overflow-y-auto pr-1"></div>
+            <div class="bg-amber-50/80 dark:bg-amber-950/30 border border-[#d4af37]/50 rounded-xl p-3 flex items-center justify-between text-xs">
+              <span class="font-semibold text-amber-900 dark:text-amber-200" data-tr="Жами қазо рўза:">Жами қазо рўза:</span>
+              <span id="fast-calc-total-preview" class="text-base font-extrabold text-[#b89423] dark:text-[#d4af37]">0 кун</span>
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+              <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-semibold">
+                <input type="radio" name="calcFastApplyMode" value="replace" checked class="w-4 h-4 accent-[#d4af37]" />
+                <span data-tr="Янгидан ўрнатиш">Янгидан ўрнатиш</span>
+              </label>
+              <label class="flex items-center gap-2 p-2.5 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer text-xs font-semibold">
+                <input type="radio" name="calcFastApplyMode" value="add" class="w-4 h-4 accent-[#d4af37]" />
+                <span data-tr="Жами сонга қўшиш">Жами сонга қўшиш</span>
+              </label>
+            </div>
+            <button id="calc-apply-fasts-btn" type="button" class="w-full py-3 rounded-xl bg-gradient-to-r from-[#d4af37] to-[#b89423] text-slate-950 font-extrabold text-sm shadow-md btn-press" data-tr="Қазо рўзаларни сақлаш">Қазо рўзаларни сақлаш</button>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: КАЛЕНДАРЬ ==================== -->
+        <section id="tab-calendar" class="tab-fade hidden space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 flex items-center justify-between gap-3">
+            <div>
+              <p class="text-[11px] font-semibold uppercase tracking-wider text-[#0f5132] dark:text-[#d4af37]" data-tr="Бугунги сана">Бугунги сана</p>
+              <p id="cal-today-gregorian" class="text-base font-bold text-slate-800 dark:text-white mt-0.5">—</p>
+              <p id="cal-today-hijri" class="text-xs text-slate-500 dark:text-slate-400 font-medium mt-0.5">—</p>
+            </div>
+            <select id="cal-city-select" class="px-3 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-emerald-300 border border-emerald-200/70 dark:border-emerald-700/50 text-xs font-bold focus:outline-none">
+              <option value="Самарқанд">Самарқанд</option>
+              <option value="Бухоро">Бухоро</option>
+              <option value="Тошкент">Тошкент</option>
+              <option value="Андижон">Андижон</option>
+              <option value="Фарғона">Фарғона</option>
+              <option value="Наманган">Наманган</option>
+              <option value="Қарши">Қарши</option>
+              <option value="Навоий">Навоий</option>
+            </select>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <div class="grid grid-cols-2 gap-2.5">
+              <div class="bg-amber-50/80 dark:bg-amber-950/40 border border-[#d4af37]/40 rounded-xl p-2.5">
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium" data-tr="Саҳарлик (оғиз ёпиш)">Саҳарлик (оғиз ёпиш)</p>
+                <p id="time-saharlik" class="text-base font-extrabold text-slate-800 dark:text-[#d4af37]">—</p>
+              </div>
+              <div class="bg-emerald-50/80 dark:bg-emerald-950/40 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl p-2.5">
+                <p class="text-[10px] text-slate-500 dark:text-slate-400 font-medium" data-tr="Ифторлик (оғиз очиш)">Ифторлик (оғиз очиш)</p>
+                <p id="time-iftorlik" class="text-base font-extrabold text-slate-800 dark:text-emerald-300">—</p>
+              </div>
+            </div>
+            <div id="prayer-times-grid" class="grid grid-cols-3 sm:grid-cols-6 gap-2"></div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800">
+            <div class="flex items-center justify-between mb-3">
+              <button id="cal-prev" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center btn-press">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m15 19-7-7 7-7"/></svg>
+              </button>
+              <div class="text-center">
+                <h3 id="cal-month-title" class="text-sm font-bold">—</h3>
+                <p id="cal-hijri-range" class="text-[11px] text-[#0f5132] dark:text-[#d4af37] font-medium">—</p>
+              </div>
+              <button id="cal-next" type="button" class="w-9 h-9 rounded-xl bg-slate-100 dark:bg-slate-800 flex items-center justify-center btn-press">
+                <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m9 5 7 7-7 7"/></svg>
+              </button>
+            </div>
+            <div class="grid grid-cols-7 gap-1 text-center text-[11px] font-semibold text-slate-400 mb-1.5">
+              <div>Ду</div><div>Се</div><div>Чо</div><div>Па</div><div>Жу</div><div>Ша</div><div>Як</div>
+            </div>
+            <div id="cal-grid" class="grid grid-cols-7 gap-1"></div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-bold" data-tr="Охирги амаллар тарихи (Журнал)">Охирги амаллар тарихи (Журнал)</h3>
+            <div id="activity-log-list" class="space-y-1.5 max-h-60 overflow-y-auto pr-1 text-xs"></div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: ҚЎЛЛАНМА (COMPLETE HANAFI GUIDE) ==================== -->
+        <section id="tab-guide" class="tab-fade hidden space-y-3">
+          <div class="bg-gradient-to-r from-[#0f5132] to-[#146c43] text-white rounded-2xl p-4 shadow-md islamic-pattern">
+            <h2 class="text-base font-extrabold" data-tr="Ҳанафий мазҳаби қўлланмаси">Ҳанафий мазҳаби қўлланмаси</h2>
+            <p class="text-xs text-emerald-100/90 mt-0.5" data-tr="Таҳорат, ғусл, таяммум, қазо намоз ва рўза ниятлари ҳамда муҳим қоидалар">Таҳорат, ғусл, таяммум, қазо намоз ва рўза ниятлари ҳамда муҳим қоидалар</p>
+          </div>
+          <div id="guide-accordion-container" class="space-y-2.5"></div>
+        </section>
+
+        <!-- ==================== TAB 5: ТАСБЕҲ & ҚЎШИМЧА ==================== -->
+        <section id="tab-bonus" class="tab-fade hidden space-y-4">
+
+          <!-- Smart Tasbeh -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <h2 class="text-base font-bold text-[#0f5132] dark:text-[#d4af37]" data-tr="Ақлли Тасбеҳ (Зикр ҳисоблагич)">Ақлли Тасбеҳ (Зикр ҳисоблагич)</h2>
+              <div class="flex items-center gap-1.5">
+                <button id="tasbeh-vib-toggle" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-emerald-300 text-[11px] font-bold">📳 ON</button>
+                <button id="tasbeh-sound-toggle" type="button" class="px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[11px] font-bold">🔇 OFF</button>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap gap-1.5" id="tasbeh-presets">
+              <button type="button" data-zikr="Субҳаналлоҳ" class="zikr-preset px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0f5132] text-white" data-tr="Субҳаналлоҳ">Субҳаналлоҳ</button>
+              <button type="button" data-zikr="Алҳамдулиллаҳ" class="zikr-preset px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300" data-tr="Алҳамдулиллаҳ">Алҳамдулиллаҳ</button>
+              <button type="button" data-zikr="Аллоҳу Акбар" class="zikr-preset px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300" data-tr="Аллоҳу Акбар">Аллоҳу Акбар</button>
+              <button type="button" data-zikr="Астағфируллоҳ" class="zikr-preset px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300" data-tr="Астағфируллоҳ">Астағфируллоҳ</button>
+            </div>
+
+            <div class="flex items-center justify-between gap-2 text-xs">
+              <span id="tasbeh-active-name" class="font-bold text-slate-700 dark:text-slate-200">Субҳаналлоҳ</span>
+              <div class="flex gap-1">
+                <button type="button" data-target="33" class="tasbeh-target px-2.5 py-1 rounded-lg bg-[#d4af37] text-slate-950 font-bold">33</button>
+                <button type="button" data-target="99" class="tasbeh-target px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold">99</button>
+                <button type="button" data-target="0" class="tasbeh-target px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold">∞</button>
+              </div>
+            </div>
+
+            <button id="tasbeh-tap-btn" type="button" class="w-44 h-44 mx-auto rounded-full bg-gradient-to-br from-[#0f5132] to-[#146c43] text-white shadow-xl border-4 border-[#d4af37]/60 flex flex-col items-center justify-center btn-press select-none">
+              <span id="tasbeh-count" class="text-5xl font-extrabold leading-none">0</span>
+              <span id="tasbeh-target-display" class="text-xs text-[#e8d27a] mt-1 font-semibold">/ 33</span>
+            </button>
+
+            <div class="flex items-center justify-between text-xs pt-1">
+              <span class="text-slate-500"><span data-tr="Жами зикр:">Жами зикр:</span> <b id="tasbeh-total" class="text-slate-800 dark:text-white">0</b></span>
+              <button id="tasbeh-reset-btn" type="button" class="px-3 py-1.5 rounded-lg bg-red-50 dark:bg-red-950/40 text-red-600 dark:text-red-400 font-bold btn-press" data-tr="Нолга тушириш">Нолга тушириш</button>
+            </div>
+          </div>
+
+          <!-- Daily Goal Slider -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-white" data-tr="Мотивация / Кунлик режа слайдери">Мотивация / Кунлик режа слайдери</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400" data-tr="Агар кунига қанчадан қазо ўқисам, қачон тугатай?">Агар кунига қанчадан қазо ўқисам, қачон тугатай?</p>
+            <div class="flex items-center gap-3">
+              <input id="goal-slider" type="range" min="1" max="30" value="6" class="flex-1 accent-[#0f5132]" />
+              <span id="goal-slider-val" class="w-10 text-center text-sm font-extrabold text-[#0f5132] dark:text-[#d4af37]">6</span>
+            </div>
+            <div class="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl p-3 flex items-center justify-between text-xs">
+              <span data-tr="Тахминий тугаш санаси:">Тахминий тугаш санаси:</span>
+              <span id="goal-slider-date" class="font-extrabold text-[#0f5132] dark:text-[#d4af37]">—</span>
+            </div>
+          </div>
+
+          <!-- Kafforat & Fidya Calculator -->
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 sm:p-5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <h3 class="text-sm font-bold text-slate-800 dark:text-white" data-tr="Каффорат ва Фидя калькулятори">Каффорат ва Фидя калькулятори</h3>
+            <div class="grid grid-cols-2 gap-2.5">
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" data-tr="Бузилган / қолган кунлар">Бузилган / қолган кунлар</label>
+                <input id="kf-days" type="number" min="0" value="1" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xs font-bold" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-slate-500 mb-1" data-tr="1 кунлик фидя (сўм)">1 кунлик фидя (сўм)</label>
+                <input id="kf-meal-cost" type="number" min="0" value="50000" step="1000" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-center text-xs font-bold" />
+              </div>
+            </div>
+            <div class="bg-amber-50/70 dark:bg-amber-950/30 border border-[#d4af37]/40 rounded-xl p-3 space-y-1.5 text-xs">
+              <div class="flex justify-between">
+                <span data-tr="Каффорат + Қазо (узрсиз бузилса):">Каффорат + Қазо (узрсиз бузилса):</span>
+                <span id="kf-kafforat-result" class="font-extrabold text-[#b89423] dark:text-[#d4af37]">61 кун</span>
+              </div>
+              <div class="flex justify-between">
+                <span data-tr="Жами Фидя миқдори:">Жами Фидя миқдори:</span>
+                <span id="kf-fidya-result" class="font-extrabold text-[#0f5132] dark:text-emerald-300">50 000 сўм</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 6: СОЗЛАМАЛАР ==================== -->
+        <section id="tab-settings" class="tab-fade hidden space-y-4">
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <h3 class="text-sm font-bold" data-tr="Фаол профиль">Фаол профиль</h3>
+            <div class="flex items-center justify-between gap-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl p-3">
+              <div class="flex items-center gap-3 min-w-0">
+                <div id="setting-avatar" class="w-10 h-10 rounded-full bg-[#0f5132] text-[#d4af37] font-extrabold flex items-center justify-center text-sm shrink-0">А</div>
+                <div class="min-w-0">
+                  <p id="setting-user-name" class="text-sm font-bold truncate">—</p>
+                  <p id="setting-user-meta" class="text-[11px] text-slate-500">—</p>
+                </div>
+              </div>
+              <button id="btn-switch-profile" type="button" class="px-3 py-1.5 rounded-lg bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold btn-press" data-tr="Алмаштириш">Алмаштириш</button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-3">
+            <div class="flex items-center justify-between">
+              <div>
+                <p class="text-sm font-bold" data-tr="Алифбо (Кирилл ↔ Лотин)">Алифбо (Кирилл ↔ Лотин)</p>
+                <p class="text-[11px] text-slate-500" data-tr="Барча матнлар дарҳол ўзгаради">Барча матнлар дарҳол ўзгаради</p>
+              </div>
+              <button id="setting-script-btn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 text-[#0f5132] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-700 text-xs font-bold btn-press">Кир/Lot</button>
+            </div>
+            <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
+              <div>
+                <p class="text-sm font-bold" data-tr="Тунги режим (Dark Mode)">Тунги режим (Dark Mode)</p>
+                <p class="text-[11px] text-slate-500" data-tr="Кўзга қулай қоронғи кўриниш">Кўзга қулай қоронғи кўриниш</p>
+              </div>
+              <button id="setting-theme-btn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-xs font-bold text-slate-700 dark:text-[#d4af37] border border-slate-200 dark:border-slate-700 btn-press" data-tr="Алмаштириш">Алмаштириш</button>
+            </div>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-bold" data-tr="Намозлар тартиби">Намозлар тартиби</h3>
+            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <div><p class="text-xs font-bold" data-tr="6 намоз (Витр билан — Ҳанафий)">6 намоз (Витр билан — Ҳанафий)</p></div>
+              <input type="radio" name="prayerMode" value="6" class="w-4 h-4 accent-[#0f5132]" />
+            </label>
+            <label class="flex items-center justify-between p-3 rounded-xl border border-slate-200 dark:border-slate-700 cursor-pointer">
+              <div><p class="text-xs font-bold" data-tr="5 намоз (фақат фарзлар)">5 намоз (фақат фарзлар)</p></div>
+              <input type="radio" name="prayerMode" value="5" class="w-4 h-4 accent-[#0f5132]" />
+            </label>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+            <h3 class="text-sm font-bold" data-tr="Захира нусха (JSON Backup)">Захира нусха (JSON Backup)</h3>
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+              <button id="btn-export-single" type="button" class="py-2.5 px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 text-[#0f5132] dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 text-xs font-bold btn-press" data-tr="Шу профилни юклаб олиш">Шу профилни юклаб олиш</button>
+              <button id="btn-export-all" type="button" class="py-2.5 px-3 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 text-xs font-bold btn-press" data-tr="Барча профилларни юклаб олиш">Барча профилларни юклаб олиш</button>
+            </div>
+            <label class="w-full py-2.5 px-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-[#b89423] dark:text-[#d4af37] border border-[#d4af37]/50 text-xs font-bold flex items-center justify-center gap-1.5 cursor-pointer btn-press">
+              <span data-tr="Захира нусхадан тиклаш (Import)">Захира нусхадан тиклаш (Import)</span>
+              <input id="input-import" type="file" accept=".json,application/json" class="hidden" />
+            </label>
+          </div>
+
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-4 shadow-sm border border-red-200/70 dark:border-red-900/50 space-y-2">
+            <button id="btn-reset-profile" type="button" class="w-full py-2.5 rounded-xl bg-red-50 hover:bg-red-100 dark:bg-red-950/40 text-red-600 dark:text-red-400 text-xs font-bold border border-red-200 dark:border-red-900/60 btn-press" data-tr="Шу профиль маълумотларини тозалаш">Шу профиль маълумотларини тозалаш</button>
+            <button id="btn-delete-profile" type="button" class="w-full py-2.5 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold btn-press" data-tr="Профилни бутунлай ўчириш">Профилни бутунлай ўчириш</button>
+          </div>
+
+          <p class="text-center text-[11px] text-slate-400 pb-2">Қазо Намоз ва Рўза Трекер • v4.0</p>
+        </section>
+
+      </main>
+    </div>
+
+    <!-- Mobile Bottom Navigation -->
+    <nav class="lg:hidden fixed bottom-0 left-0 right-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md border-t border-slate-200 dark:border-slate-800 px-1 pt-2 safe-bottom shadow-[0_-4px_20px_rgba(0,0,0,0.06)]">
+      <div class="max-w-lg mx-auto grid grid-cols-6 gap-0.5">
+        <button data-tab="home" class="nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6"/></svg>
+          <span class="text-[8px] font-semibold mt-0.5" data-tr="Асосий">Асосий</span>
+        </button>
+        <button data-tab="calc" class="nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 7h6m0 10v-3m-3 3h.01M9 17h.01M9 14h.01M12 14h.01M15 11h.01M12 11h.01M9 11h.01M7 21h10a2 2 0 002-2V5a2 2 0 00-2-2H7a2 2 0 00-2 2v14a2 2 0 002 2z"/></svg>
+          <span class="text-[8px] font-semibold mt-0.5" data-tr="Ҳисоб">Ҳисоб</span>
+        </button>
+        <button data-tab="calendar" class="nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z"/></svg>
+          <span class="text-[8px] font-semibold mt-0.5" data-tr="Календар">Календар</span>
+        </button>
+        <button data-tab="guide" class="nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"/></svg>
+          <span class="text-[8px] font-semibold mt-0.5" data-tr="Қўлланма">Қўлланма</span>
+        </button>
+        <button data-tab="bonus" class="nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 3v4M3 5h4M6 17v4m-2-2h4m5-16l2.286 6.857L21 12l-5.714 2.143L13 21l-2.286-6.857L5 12l5.714-2.143L13 3z"/></svg>
+          <span class="text-[8px] font-semibold mt-0.5" data-tr="Тасбеҳ">Тасбеҳ</span>
+        </button>
+        <button data-tab="settings" class="nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"/></svg>
+          <span class="text-[8px] font-semibold mt-0.5" data-tr="Созлама">Созлама</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- Custom Modal -->
+  <div id="modal-overlay" class="fixed inset-0 z-[60] bg-black/50 backdrop-blur-sm hidden items-center justify-center p-4">
+    <div class="bg-white dark:bg-slate-900 w-full max-w-sm rounded-2xl p-4 shadow-2xl border border-slate-200 dark:border-slate-700 space-y-3">
+      <h3 id="modal-title" class="text-sm font-bold">—</h3>
+      <div id="modal-body" class="text-xs text-slate-600 dark:text-slate-300"></div>
+      <div class="flex gap-2 pt-1">
+        <button id="modal-cancel" type="button" class="flex-1 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 text-xs font-semibold btn-press" data-tr="Бекор қилиш">Бекор қилиш</button>
+        <button id="modal-confirm" type="button" class="flex-1 py-2.5 rounded-xl bg-[#0f5132] text-white text-xs font-bold btn-press" data-tr="Сақлаш">Сақлаш</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-[70] px-4 py-2 rounded-full bg-slate-900/95 dark:bg-white/95 text-white dark:text-slate-900 text-xs font-semibold shadow-xl pointer-events-none opacity-0 transition-opacity duration-200 whitespace-nowrap"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const DB_KEY = 'qazo_tracker_v4_data';
+
+      const PRAYERS_META = [
+        { key: 'bomdod', name: 'Бомдод', sub: '2 ракат фарз' },
+        { key: 'peshin', name: 'Пешин',  sub: '4 ракат фарз' },
+        { key: 'asr',    name: 'Аср',    sub: '4 ракат фарз' },
+        { key: 'shom',   name: 'Шом',    sub: '3 ракат фарз' },
+        { key: 'xufton', name: 'Хуфтон', sub: '4 ракат фарз' },
+        { key: 'vitr',   name: 'Витр',   sub: '3 ракат вожиб' }
+      ];
+      const SAFAR_META = [
+        { key: 'safar_peshin', name: 'Пешин Сафар' },
+        { key: 'safar_asr',    name: 'Аср Сафар' },
+        { key: 'safar_xufton', name: 'Хуфтон Сафар' }
+      ];
+      const GREGORIAN_MONTHS = ['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
+      const HIJRI_MONTHS = ['Муҳаррам','Сафар','Рабиул аввал','Рабиус соний','Жумодул аввал','Жумодус соний','Ражаб','Шаъбон','Рамазон','Шаввол','Зулқаъда','Зулҳижжа'];
+      const WEEKDAYS_FULL = ['Якшанба','Душанба','Сешанба','Чоршанба','Пайшанба','Жума','Шанба'];
+      const CITY_OFFSETS = { 'Самарқанд': 0, 'Бухоро': 10, 'Тошкент': -9, 'Андижон': -20, 'Фарғона': -18, 'Наманган': -17, 'Қарши': 5, 'Навоий': 6 };
+
+      const GUIDE_SECTIONS = [
+        {
+          id: 'tahorat',
+          title: '1. Таҳорат олиш тартиби (Ҳанафий)',
+          html: `
+            <p class="font-bold text-[#0f5132] dark:text-[#d4af37] mb-1">4 та фарзи:</p>
+            <ol class="list-decimal pl-4 space-y-1 mb-2.5">
+              <li>Юзни бир марта ювиш (пешона соч чиққан жойдан ияк остигача, бир қулоқдан иккинчисигача).</li>
+              <li>Икки қўлни тирсаклари билан қўшиб ювиш.</li>
+              <li>Бошнинг тўртдан бир қисмига масҳ тортиш.</li>
+              <li>Икки оёқни тўпиқлари билан қўшиб ювиш.</li>
+            </ol>
+            <p class="font-bold text-[#0f5132] dark:text-[#d4af37] mb-1">Таҳоратдан кейинги дуо:</p>
+            <div class="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl p-2.5 italic mb-2.5">
+              «Ашҳаду аллаа илааҳа иллаллоҳу ваҳдаҳуу лаа шарийка лаҳ. Ва ашҳаду анна Муҳаммадан ъабдуҳуу ва росуулуҳ. Аллоҳуммажъалний минат-тавваабийна важъалний минал-мутатоҳҳирийн.»
+            </div>
+            <p class="font-bold text-red-600 dark:text-red-400 mb-1">Таҳоратни бузадиган ҳолатлар:</p>
+            <ul class="list-disc pl-4 space-y-1">
+              <li>Олд ва орқа авратдан бирор нарса чиқиши (ел, сийдик, ахлат).</li>
+              <li>Бадандан қон ёки йиринг чиқиб, оқиши.</li>
+              <li>Оғиз тўла қусиш.</li>
+              <li>Суяниб ёки ётиб ухлаш; ҳушдан кетиш ёки намоз ичида овоз чиқариб (қаҳқаҳа) кулиш.</li>
+            </ul>
+          `
+        },
+        {
+          id: 'gusl',
+          title: '2. Ғусл ва Таяммум',
+          html: `
+            <p class="font-bold text-[#0f5132] dark:text-[#d4af37] mb-1">Ғуслнинг 3 та фарзи:</p>
+            <ol class="list-decimal pl-4 space-y-1 mb-2">
+              <li>Оғизни тўлдириб чайиш (ғарғара).</li>
+              <li>Бурунни ачиштириб ювиш.</li>
+              <li>Бутун баданни қуруқ жой қолдирмай ювиш.</li>
+            </ol>
+            <p class="mb-2"><b>Вожиб бўладиган ҳолатлар:</b> жунублик, аёлларда ҳайз ва нифосдан покланиш.</p>
+            <p><b>Таяммум:</b> сув топилмаганда ёки сув ишлатиш соғлиққа жиддий зарар қиладиган бўлса, тоза тупроқ ёки чанг билан қилинади (ният + икки қўлни тупроққа уриб юзга суртиш + яна уриб икки қўлни тирсакларгача суртиш).</p>
+          `
+        },
+        {
+          id: 'qazo_namoz',
+          title: '3. Қазо намози қоидалари ва НИЯТЛАР',
+          html: `
+            <p class="mb-2">Фақат <b>5 та фарз намоз</b> ва вожиб бўлган <b>Витр намози</b>нинг қазоси ўқилади. Суннат намозларнинг қазоси ўқилмайди (фақат Бомдод ўша куни пешиндан олдин ўқилса, 2 ракат суннати ҳам фарзи билан қўшиб қазо қилинади).</p>
+            <div class="bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/40 rounded-xl p-2.5 space-y-1.5 mb-2.5">
+              <p><b>Бомдод:</b> «Энг аввалги (ёки энг охирги) қолган Бомдод намозининг 2 ракат фарзини ўқишни ният қилдим, юзимни қиблага қаратдим, холисан лиллаҳи таъала.»</p>
+              <p><b>Пешин:</b> «Энг аввалги қолган Пешин намозининг 4 ракат фарзини ўқишни ният қилдим...»</p>
+              <p><b>Аср:</b> «Энг аввалги қолган Аср намозининг 4 ракат фарзини ўқишни ният қилдим...»</p>
+              <p><b>Шом:</b> «Энг аввалги қолган Шом намозининг 3 ракат фарзини ўқишни ният қилдим...»</p>
+              <p><b>Хуфтон:</b> «Энг аввалги қолган Хуфтон намозининг 4 ракат фарзини ўқишни ният қилдим...»</p>
+              <p><b>Витр:</b> «Энг аввалги қолган Витр намозининг 3 ракат вожибини ўқишни ният қилдим...»</p>
+            </div>
+            <ul class="list-disc pl-4 space-y-1">
+              <li><b>Соҳиби тартиб:</b> қазолар 5 тадан кам бўлса тартиб билан ўқилади; 6 та ва ундан кўп бўлса хоҳлаган вақтда (макруҳдан ташқари) ўқилаверади.</li>
+              <li><b>Сафар (Қаср):</b> сафарда қолган 4 ракатли фарзлар уйда ҳам 2 ракат қазо қилинади. Уйда қолганлари эса сафарда ҳам 4 ракат ўқилади.</li>
+              <li><b>Махфий ўқиш:</b> оила даврасида ёки масжидда қазоларни ичида (махфий) ўқиган афзал.</li>
+            </ul>
+          `
+        },
+        {
+          id: 'makruh',
+          title: '4. Макруҳ вақтлар эслатмаси',
+          html: `
+            <p class="mb-1.5">Қуйидаги <b>3 та вақтда</b> ҳеч қандай намоз (на қазо, на нафл) ўқилмайди:</p>
+            <ol class="list-decimal pl-4 space-y-1 mb-2">
+              <li><b>Қуёш чиқаётган пайт</b> (тахминан 15–20 дақиқа, то бир найза бўйи кўтарилгунча).</li>
+              <li><b>Қуёш тиккага келган пайт</b> (Пешиндан 10–15 дақиқа олдин).</li>
+              <li><b>Қуёш ботаётган пайт</b> (Шомдан тахминан 15–20 дақиқа олдин).</li>
+            </ol>
+            <p class="text-[#0f5132] dark:text-emerald-300 font-semibold">Эслатма: Бомдод ва Аср фарзидан кейин нафл ўқиш макруҳ, лекин ҚАЗО намозларини ўқиш мумкин!</p>
+          `
+        },
+        {
+          id: 'qazo_roza',
+          title: '5. Қазо рўза қоидалари ва НИЯТЛАР',
+          html: `
+            <p class="mb-2 text-amber-800 dark:text-[#d4af37] font-semibold">Қазо рўзасига албатта тонг отишидан (Саҳарлик вақти тугашидан) ОЛДИН ният қилиш ШАРТ!</p>
+            <div class="bg-amber-50/70 dark:bg-amber-950/30 border border-[#d4af37]/40 rounded-xl p-2.5 space-y-1.5 mb-2.5">
+              <p><b>Қазо рўза нияти:</b> «Ўз зиммамдаги (энг аввалги) қазо рўзани тонг отгандан то қуёш ботгунча холисан лиллаҳи таъала тутишни ният қилдим.»</p>
+              <p><b>Ифторлик дуоси:</b> «Аллоҳумма лака сумту ва бика аманту ва ъалайка таваккалту ва ъала ризқика афтарту, фағфирлий маа қоддамту ва маа аххорту.»</p>
+            </div>
+            <ul class="list-disc pl-4 space-y-1">
+              <li>Қазо рўзаларни кетма-кет тутиш шарт эмас — бўлиб-бўлиб (масалан, душанба-пайшанба) тутиш мумкин.</li>
+              <li>Аёллар ҳайз ва нифос кунларидаги <b>рўзанинг қазосини тутадилар</b>, намознинг қазосини ўқимайдилар.</li>
+              <li>Узрсиз атайлаб бузилган Рамазон рўзаси учун <b>1 кун қазо + 60 кун каффорат</b> вожиб бўлади.</li>
+              <li>Умр бўйи тута олмайдиган кекса ёки сурункали беморлар <b>фидя</b> берадилар.</li>
+            </ul>
+          `
+        },
+        {
+          id: 'qa',
+          title: '6. Нозик ва муҳим савол-жавоблар',
+          html: `
+            <ul class="list-disc pl-4 space-y-1.5">
+              <li><b>Нафл ўрнига қазо ўқиш:</b> зиммада қазо турганда нафл ўқигандан кўра қазо ўқиш афзалроқ (лекин 5 вақт намознинг ўз суннатларини ташламанг).</li>
+              <li><b>Азон ва иқомат:</b> бир ўтиришда бир нечта қазо ўқилса, биринчисига азон ва иқомат, қолганларига фақат иқомат айтиш суннат.</li>
+              <li><b>Қазолар тугагунча вафот этиш:</b> инсон азм қилиб, ҳар куни имкони қадар ўқиб юрган ҳолда вафот этса, иншааллоҳ, Аллоҳ таоло унинг нияти ва ҳаракатига кўра мағфират қилади.</li>
+            </ul>
+          `
+        }
+      ];
+
+      const CYR_TO_LAT_MAP = {
+        'А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'Yo','Ж':'J','З':'Z','И':'I','Й':'Y',
+        'К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T','У':'U','Ф':'F',
+        'Х':'X','Ц':'Ts','Ч':'Ch','Ш':'Sh','Щ':'Sh','Ъ':"'",'Ы':'I','Ь':'','Э':'E','Ю':'Yu','Я':'Ya',
+        'Ў':"O'",'Қ':'Q','Ғ':"G'",'Ҳ':'H',
+        'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'j','з':'z','и':'i','й':'y',
+        'к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f',
+        'х':'x','ц':'ts','ч':'ch','ш':'sh','щ':'sh','ъ':"'",'ы':'i','ь':'','э':'e','ю':'yu','я':'ya',
+        'ў':"o'",'қ':'q','ғ':"g'",'ҳ':'h'
+      };
+      function cyrToLat(s) { return String(s).split('').map(c => CYR_TO_LAT_MAP[c] !== undefined ? CYR_TO_LAT_MAP[c] : c).join(''); }
+      function tr(s) { return db.script === 'lat' ? cyrToLat(s) : s; }
+
+      let db = loadDB();
+      let calcPrayerMethod = 'duration';
+      let calViewYear = new Date().getFullYear();
+      let calViewMonth = new Date().getMonth();
+      let pendingAuthProfileId = null;
+      let fastYearEntries = {};
+
+      // Smart Tasbeh State
+      let tasbehCount = 0;
+      let tasbehTarget = 33;
+      let tasbehTotal = 0;
+      let tasbehActiveName = 'Субҳаналлоҳ';
+      let tasbehVib = true;
+      let tasbehSound = false;
+      let audioCtx = null;
+
+      function createDefaultProfileData(name, pin, gender, mode) {
+        return {
+          id: 'p_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          name: String(name || 'Фойдаланувчи').trim(),
+          pin: /^\d{4}$/.test(String(pin || '')) ? String(pin) : '',
+          gender: gender === 'female' ? 'female' : 'male',
+          prayerMode: Number(mode) === 5 ? 5 : 6,
+          city: 'Самарқанд',
+          darkMode: false,
+          dailyPlan: Number(mode) === 5 ? 5 : 6,
+          items: {
+            bomdod: { remaining: 0, completed: 0 }, peshin: { remaining: 0, completed: 0 },
+            asr: { remaining: 0, completed: 0 }, shom: { remaining: 0, completed: 0 },
+            xufton: { remaining: 0, completed: 0 }, vitr: { remaining: 0, completed: 0 },
+            fast: { remaining: 0, completed: 0 },
+            safar_peshin: { remaining: 0, completed: 0 }, safar_asr: { remaining: 0, completed: 0 }, safar_xufton: { remaining: 0, completed: 0 }
+          },
+          fastYearChecklist: {},
+          history: {},
+          actionLog: [],
+          streak: 0,
+          lastActiveDate: null
+        };
+      }
+
+      function loadDB() {
+        try {
+          const raw = localStorage.getItem(DB_KEY);
+          if (!raw) return { activeProfileId: null, script: 'cyr', profiles: {} };
+          const p = JSON.parse(raw);
+          return { activeProfileId: p.activeProfileId || null, script: p.script === 'lat' ? 'lat' : 'cyr', profiles: p.profiles || {} };
+        } catch { return { activeProfileId: null, script: 'cyr', profiles: {} }; }
+      }
+      function saveDB() {
+        try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch { showToast('Хотирага сақлашда хатолик!'); }
+      }
+      function getProfile() { return db.activeProfileId ? (db.profiles[db.activeProfileId] || null) : null; }
+      function sanitizeNum(v, f = 0) { const n = parseInt(v, 10); return Number.isFinite(n) && n >= 0 ? n : f; }
+      function escapeHtml(s) { return String(s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c])); }
+      function toDateKey(d) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
+
+      function applyScriptToStaticDOM() {
+        document.querySelectorAll('[data-tr]').forEach(el => { el.textContent = tr(el.dataset.tr); });
+        document.getElementById('header-script-btn').textContent = db.script === 'cyr' ? 'Lot' : 'Кир';
+        document.getElementById('sidebar-script-btn').textContent = db.script === 'cyr' ? 'Lotincha' : 'Кириллча';
+        renderGuideAccordion();
+      }
+      function toggleScript() {
+        db.script = db.script === 'cyr' ? 'lat' : 'cyr';
+        saveDB();
+        applyScriptToStaticDOM();
+        if (getProfile()) { syncProfileUI(); renderHome(); renderCalendar(); updateCalcPrayerPreview(); updateFastCalcPreview(); updateGoalSlider(); }
+        showToast(db.script === 'lat' ? 'Lotin alifbosi yoqildi' : 'Кирилл алифбоси ёқилди');
+      }
+
+      function gregorianToHijri(date) {
+        try {
+          const fmt = new Intl.DateTimeFormat('en-u-ca-islamic', { day: 'numeric', month: 'numeric', year: 'numeric' });
+          const parts = fmt.formatToParts(date);
+          const day = parseInt(parts.find(p => p.type === 'day')?.value, 10);
+          const month = parseInt(parts.find(p => p.type === 'month')?.value, 10);
+          const year = parseInt(parts.find(p => p.type === 'year')?.value, 10);
+          if (day && month && year) return { day, month, year, monthName: HIJRI_MONTHS[(month - 1) % 12] };
+        } catch {}
+        return { day: 1, month: 1, year: 1448, monthName: HIJRI_MONTHS[0] };
+      }
+      function formatTimeMin(m) { m = ((Math.round(m) % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+      function getPrayerTimesData(date, city) {
+        const start = new Date(date.getFullYear(), 0, 0);
+        const dayOfYear = Math.floor((date - start) / 86400000);
+        const wave = Math.sin(((dayOfYear - 81) / 365) * 2 * Math.PI);
+        const offset = CITY_OFFSETS[city] ?? 0;
+        const fajr = Math.round(360 - wave * 95 + offset), sunrise = fajr + 88, dhuhr = Math.round(750 - wave * 12 + offset);
+        const asr = Math.round(dhuhr + 175 + wave * 60), maghrib = Math.round(1095 + wave * 100 + offset), isha = maghrib + 85;
+        return { raw: { fajr, sunrise, dhuhr, asr, maghrib, isha }, saharlik: formatTimeMin(fajr - 5), bomdod: formatTimeMin(fajr), quyosh: formatTimeMin(sunrise), peshin: formatTimeMin(dhuhr), asr: formatTimeMin(asr), shom: formatTimeMin(maghrib), iftorlik: formatTimeMin(maghrib), xufton: formatTimeMin(isha) };
+      }
+
+      function renderMakruhBanner() {
+        const p = getProfile(); if (!p) return;
+        const now = new Date(), curMin = now.getHours() * 60 + now.getMinutes();
+        const pt = getPrayerTimesData(now, p.city).raw;
+        const el = document.getElementById('makruh-banner');
+        let reason = '';
+        if (curMin >= pt.sunrise && curMin <= pt.sunrise + 20) reason = 'Қуёш чиқаётган пайт (макруҳ)';
+        else if (curMin >= pt.dhuhr - 15 && curMin < pt.dhuhr) reason = 'Завол пайти — қуёш тиккада (макруҳ)';
+        else if (curMin >= pt.maghrib - 20 && curMin < pt.maghrib) reason = 'Қуёш ботаётган пайт (макруҳ)';
+        if (reason) {
+          el.className = 'rounded-2xl p-3 flex items-center justify-between gap-2 bg-red-50 dark:bg-red-950/40 border border-red-200 dark:border-red-800/60 text-red-700 dark:text-red-300 shadow-sm';
+          el.innerHTML = `<div class="text-xs font-bold">⚠️ ${tr('Макруҳ вақт')}: <span class="font-medium">${tr(reason)}</span></div>`;
+        } else {
+          const sched = [['Бомдод', pt.fajr], ['Пешин', pt.dhuhr], ['Аср', pt.asr], ['Шом', pt.maghrib], ['Хуфтон', pt.isha]];
+          const next = sched.find(([, m]) => m > curMin) || ['Бомдод', pt.fajr + 1440];
+          const diff = next[1] - curMin, h = Math.floor(diff / 60), m = diff % 60;
+          el.className = 'rounded-2xl p-3 flex items-center justify-between gap-2 bg-emerald-50/90 dark:bg-emerald-950/30 border border-emerald-200/80 dark:border-emerald-800/50 text-[#0f5132] dark:text-emerald-300 shadow-sm';
+          el.innerHTML = `<span class="text-xs font-semibold">✅ ${tr('Қазо ўқиш учун қулай вақт')}</span><span class="text-[11px] font-bold">${tr(next[0])}: ${h > 0 ? h + 'с ' : ''}${m}д</span>`;
+        }
+      }
+
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = tr(msg); el.classList.remove('opacity-0');
+        clearTimeout(toastTimer); toastTimer = setTimeout(() => el.classList.add('opacity-0'), 1900);
+      }
+
+      function openModal({ title, bodyHtml, confirmText = 'Сақлаш', onConfirm, isDanger = false }) {
+        const ov = document.getElementById('modal-overlay'), bc = document.getElementById('modal-confirm');
+        document.getElementById('modal-title').textContent = tr(title);
+        document.getElementById('modal-body').innerHTML = bodyHtml;
+        bc.textContent = tr(confirmText);
+        bc.className = `flex-1 py-2.5 rounded-xl text-white text-xs font-bold btn-press ${isDanger ? 'bg-red-600' : 'bg-[#0f5132]'}`;
+        ov.classList.remove('hidden'); ov.classList.add('flex');
+        const close = () => { ov.classList.add('hidden'); ov.classList.remove('flex'); };
+        document.getElementById('modal-cancel').onclick = close;
+        bc.onclick = () => { if (onConfirm() !== false) close(); };
+      }
+
+      function applyTheme() { const p = getProfile(); document.documentElement.classList.toggle('dark', Boolean(p && p.darkMode)); }
+      function toggleTheme() { const p = getProfile(); if (!p) return; p.darkMode = !p.darkMode; saveDB(); applyTheme(); showToast(p.darkMode ? 'Тунги режим ёқилди' : 'Кундузги режим ёқилди'); }
+
+      function updateStreak(p) {
+        const today = toDateKey(new Date()); if (p.lastActiveDate === today) return;
+        const y = new Date(); y.setDate(y.getDate() - 1);
+        p.streak = (p.lastActiveDate === toDateKey(y)) ? (p.streak || 0) + 1 : 1;
+        p.lastActiveDate = today;
+      }
+      function pushActionLog(p, label, changes) {
+        if (!Array.isArray(p.actionLog)) p.actionLog = [];
+        p.actionLog.unshift({ time: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) + ' • ' + toDateKey(new Date()), label, changes });
+        if (p.actionLog.length > 50) p.actionLog.length = 50;
+      }
+      function undoLastAction() {
+        const p = getProfile(); if (!p || !p.actionLog?.length) return;
+        const last = p.actionLog.shift();
+        (last.changes || []).forEach(ch => {
+          const it = p.items[ch.key]; if (!it) return;
+          it.remaining = Math.max(0, it.remaining - ch.dRem);
+          it.completed = Math.max(0, it.completed - ch.dComp);
+        });
+        saveDB(); renderHome(); renderActivityLog(); showToast('Охирги амал бекор қилинди');
+      }
+
+      function getActivePrayers(p) { return p.prayerMode === 5 ? PRAYERS_META.slice(0, 5) : PRAYERS_META; }
+      function logHistoryCount(p, key, delta) {
+        const k = toDateKey(new Date());
+        if (!p.history[k]) p.history[k] = { prayers: {}, fast: 0 };
+        if (key === 'fast') p.history[k].fast = Math.max(0, (p.history[k].fast || 0) + delta);
+        else p.history[k].prayers[key] = Math.max(0, (p.history[k].prayers[key] || 0) + delta);
+      }
+
+      window.adjustItem = function (key, deltaDone, label) {
+        const p = getProfile(); if (!p || !p.items[key]) return;
+        const it = p.items[key]; let dRem = 0, dComp = 0;
+        if (deltaDone > 0) {
+          const actual = Math.min(deltaDone, it.remaining);
+          if (actual <= 0) { showToast('Бу бўлимда қазо қолмаган!'); return; }
+          it.remaining -= actual; it.completed += actual; dRem = -actual; dComp = actual;
+          logHistoryCount(p, key, actual); updateStreak(p);
+          pushActionLog(p, `${label}: -${actual} бажарилди`, [{ key, dRem, dComp }]);
+          showToast(`+${actual} бажарилди`);
+        } else {
+          const add = Math.abs(deltaDone), undoC = Math.min(add, it.completed);
+          it.remaining += add; dRem = add;
+          if (undoC > 0) { it.completed -= undoC; dComp = -undoC; logHistoryCount(p, key, -undoC); }
+          pushActionLog(p, `${label}: +${add} қўшилди`, [{ key, dRem, dComp }]);
+          showToast(`+${add} қўшилди`);
+        }
+        saveDB(); renderHome(); renderActivityLog(); updateGoalSlider();
+      };
+
+      function completeOneFullDay() {
+        const p = getProfile(); if (!p) return;
+        const changes = [];
+        getActivePrayers(p).forEach(m => {
+          const it = p.items[m.key];
+          if (it && it.remaining > 0) { it.remaining--; it.completed++; logHistoryCount(p, m.key, 1); changes.push({ key: m.key, dRem: -1, dComp: 1 }); }
+        });
+        if (!changes.length) { showToast('Барча намоз қазолари бажарилган!'); return; }
+        updateStreak(p); pushActionLog(p, `1 кунлик қазо (${changes.length} намоз)`, changes);
+        saveDB(); renderHome(); renderActivityLog(); updateGoalSlider();
+        showToast(`1 кунлик қазо (${changes.length}) ёпилди!`);
+      }
+
+      window.openEditModal = function (key, label) {
+        const p = getProfile(); if (!p || !p.items[key]) return;
+        const it = p.items[key];
+        openModal({
+          title: `${label} — ${tr('таҳрирлаш')}`,
+          bodyHtml: `<div class="space-y-3"><div><label class="block text-[11px] font-semibold mb-1">${tr('Қолган сони')}</label><input id="edit-rem" type="number" min="0" value="${it.remaining}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-center"/></div><div><label class="block text-[11px] font-semibold mb-1">${tr('Бажарилган')}</label><input id="edit-comp" type="number" min="0" value="${it.completed}" class="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-sm font-bold text-center"/></div></div>`,
+          onConfirm: () => { it.remaining = sanitizeNum(document.getElementById('edit-rem').value); it.completed = sanitizeNum(document.getElementById('edit-comp').value); saveDB(); renderHome(); updateGoalSlider(); showToast('Сақланди'); }
+        });
+      };
+
+      function renderHome() {
+        const p = getProfile(); if (!p) return;
+        renderMakruhBanner();
+        const prayers = getActivePrayers(p);
+        let rem = p.items.fast.remaining, comp = p.items.fast.completed, pRem = 0;
+        prayers.forEach(m => { rem += p.items[m.key].remaining; comp += p.items[m.key].completed; pRem += p.items[m.key].remaining; });
+        const grand = rem + comp, pct = grand > 0 ? Math.round((comp / grand) * 100) : 0;
+
+        document.getElementById('onboarding-banner').classList.toggle('hidden', grand > 0);
+        document.getElementById('summary-percent').textContent = `${pct}%`;
+        document.getElementById('summary-bar').style.width = `${pct}%`;
+        document.getElementById('summary-completed').textContent = comp;
+        document.getElementById('summary-remaining').textContent = rem;
+        document.getElementById('streak-badge').textContent = `🔥 ${p.streak || 0} ${tr('кун')}`;
+        document.getElementById('summary-mode-badge').textContent = tr(p.prayerMode === 6 ? '6 вақт (Витр билан)' : '5 вақт (фақат фарз)');
+        document.getElementById('summary-plan-label').textContent = `${p.dailyPlan || p.prayerMode} / ${tr('кун')}`;
+        document.getElementById('btn-undo-action').disabled = !(p.actionLog && p.actionLog.length > 0);
+
+        const tl = p.history[toDateKey(new Date())]; let td = 0;
+        if (tl) { td += tl.fast || 0; Object.values(tl.prayers || {}).forEach(v => td += v); }
+        document.getElementById('summary-today').textContent = td;
+
+        const est = document.getElementById('summary-estimate');
+        if (pRem === 0) est.textContent = grand > 0 ? tr('Бажарилган!') : '—';
+        else {
+          const daysLeft = Math.ceil(pRem / Math.max(1, sanitizeNum(p.dailyPlan, p.prayerMode)));
+          const t = new Date(); t.setDate(t.getDate() + daysLeft);
+          est.textContent = `${t.getDate()} ${tr(GREGORIAN_MONTHS[t.getMonth()])} ${t.getFullYear()}`;
+        }
+
+        document.getElementById('prayers-list').innerHTML = prayers.map(m => renderItemCard(p, m.key, tr(m.name), tr(m.sub), 'emerald')).join('');
+        document.getElementById('fast-card-container').innerHTML = renderItemCard(p, 'fast', tr('Қазо рўза'), tr('Тутилмай қолган кунлар'), 'gold');
+
+        let sTot = 0;
+        document.getElementById('safar-container').innerHTML = SAFAR_META.map(sm => {
+          const it = p.items[sm.key] || { remaining: 0 }; sTot += it.remaining;
+          return `<div class="bg-slate-50 dark:bg-slate-800/70 rounded-xl p-2.5 border border-slate-200/70 dark:border-slate-700/70 space-y-2"><div class="flex items-center justify-between"><span class="text-xs font-bold">${tr(sm.name)}</span><span class="text-sm font-extrabold text-[#0f5132] dark:text-emerald-300">${it.remaining}</span></div><div class="grid grid-cols-2 gap-1.5"><button type="button" onclick="adjustItem('${sm.key}',-1,'${tr(sm.name)}')" class="py-1.5 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-xs font-bold btn-press">+1</button><button type="button" onclick="adjustItem('${sm.key}',1,'${tr(sm.name)}')" class="py-1.5 rounded-lg bg-[#146c43] text-white text-xs font-bold btn-press">-1</button></div></div>`;
+        }).join('');
+        document.getElementById('safar-total-badge').textContent = sTot;
+      }
+
+      function renderItemCard(p, key, title, sub, accent) {
+        const it = p.items[key], tot = it.remaining + it.completed, pct = tot > 0 ? Math.round((it.completed / tot) * 100) : 0;
+        const isGold = accent === 'gold';
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-2xl p-3.5 shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <h3 class="text-sm font-bold">${title}</h3>
+                  <button type="button" onclick="openEditModal('${key}','${escapeHtml(title)}')" class="text-slate-400 hover:text-[#0f5132] p-1"><svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"/></svg></button>
+                </div>
+                <p class="text-[11px] text-slate-500">${sub} • ${it.completed}</p>
+              </div>
+              <div class="px-3 py-1 rounded-xl border text-right shrink-0 ${isGold ? 'text-[#b89423] dark:text-[#d4af37] bg-amber-50 dark:bg-amber-950/50 border-[#d4af37]/40' : 'text-[#0f5132] dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200/70'}">
+                <p class="text-[10px] leading-none opacity-80">${tr('Қолди')}</p>
+                <p class="text-base font-extrabold leading-tight">${it.remaining}</p>
+              </div>
+            </div>
+            <div class="w-full h-1.5 bg-slate-100 dark:bg-slate-800 rounded-full overflow-hidden"><div class="h-full ${isGold ? 'bg-[#d4af37]' : 'bg-[#0f5132]'} rounded-full transition-all duration-300" style="width:${pct}%"></div></div>
+            <div class="grid grid-cols-3 gap-2">
+              <button type="button" onclick="adjustItem('${key}',-1,'${escapeHtml(title)}')" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-xs font-bold btn-press">+1</button>
+              <button type="button" onclick="adjustItem('${key}',5,'${escapeHtml(title)}')" class="py-2 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-[#0f5132] dark:text-[#d4af37] text-xs font-bold btn-press">-5</button>
+              <button type="button" onclick="adjustItem('${key}',1,'${escapeHtml(title)}')" class="py-2 rounded-xl ${isGold ? 'bg-[#d4af37] text-slate-950' : 'bg-[#0f5132] text-white'} text-xs font-bold shadow-sm btn-press">-1</button>
+            </div>
+          </div>`;
+      }
+
+      // Guide Accordion
+      function renderGuideAccordion() {
+        const c = document.getElementById('guide-accordion-container');
+        if (!c) return;
+        c.innerHTML = GUIDE_SECTIONS.map((s, idx) => `
+          <div class="accordion-item bg-white dark:bg-slate-900 rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-sm overflow-hidden ${idx === 0 ? 'open' : ''}">
+            <button type="button" class="accordion-toggle w-full px-4 py-3.5 flex items-center justify-between gap-2 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition">
+              <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-white">${tr(s.title)}</span>
+              <svg class="accordion-chevron w-4 h-4 text-[#0f5132] dark:text-[#d4af37] transition-transform shrink-0" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="m19 9-7 7-7-7"/></svg>
+            </button>
+            <div class="accordion-content">
+              <div class="accordion-inner px-4 pb-4 text-xs text-slate-600 dark:text-slate-300 leading-relaxed border-t border-slate-100 dark:border-slate-800 pt-3">${tr(s.html)}</div>
+            </div>
+          </div>
+        `).join('');
+        c.querySelectorAll('.accordion-toggle').forEach(btn => {
+          btn.addEventListener('click', () => btn.parentElement.classList.toggle('open'));
+        });
+      }
+
+      // Calculator
+      function setCalcMethod(m) {
+        calcPrayerMethod = m;
+        const isD = m === 'duration';
+        document.getElementById('calc-panel-duration').classList.toggle('hidden', !isD);
+        document.getElementById('calc-panel-range').classList.toggle('hidden', isD);
+        document.getElementById('calc-method-duration').className = isD ? 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-[#0f5132] dark:text-[#d4af37] shadow-sm transition' : 'py-2 rounded-lg text-xs font-bold text-slate-500 transition';
+        document.getElementById('calc-method-range').className = !isD ? 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-[#0f5132] dark:text-[#d4af37] shadow-sm transition' : 'py-2 rounded-lg text-xs font-bold text-slate-500 transition';
+        updateCalcPrayerPreview();
+      }
+      function updateCalcPrayerPreview() {
+        const p = getProfile(), mode = p ? p.prayerMode : 6;
+        let tm = 0, td = 0;
+        if (calcPrayerMethod === 'duration') {
+          const y = sanitizeNum(document.getElementById('calc-years').value), m = sanitizeNum(document.getElementById('calc-months').value), d = sanitizeNum(document.getElementById('calc-days').value);
+          tm = y * 12 + m; td = y * 365 + m * 30 + d;
+        } else {
+          const sy = sanitizeNum(document.getElementById('calc-start-year').value, 2015), ey = sanitizeNum(document.getElementById('calc-end-year').value, 2023);
+          const diff = Math.max(0, ey - sy); tm = diff * 12; td = diff * 365;
+        }
+        if (document.getElementById('calc-excused-toggle').checked) {
+          td = Math.max(0, td - (tm * Math.min(15, sanitizeNum(document.getElementById('calc-excused-days').value, 6))));
+        }
+        document.getElementById('calc-preview-days').textContent = `${td} ${tr('кун')}`;
+        document.getElementById('calc-preview-each').textContent = `${td}`;
+        document.getElementById('calc-preview-total-label').textContent = tr(`Жами намозлар (${mode}):`);
+        document.getElementById('calc-preview-total').textContent = `${td * mode}`;
+        return td;
+      }
+      function applyCalculatedPrayers() {
+        const p = getProfile(); if (!p) return;
+        const td = updateCalcPrayerPreview(), am = document.querySelector('input[name="calcPrayerApplyMode"]:checked')?.value || 'replace';
+        PRAYERS_META.forEach(m => { p.items[m.key].remaining = am === 'add' ? p.items[m.key].remaining + td : td; });
+        saveDB(); renderHome(); updateGoalSlider(); switchTab('home'); showToast('Намоз қазолари сақланди!');
+      }
+      function loadFastChecklistFromProfile() { const p = getProfile(); fastYearEntries = p?.fastYearChecklist ? { ...p.fastYearChecklist } : {}; renderFastYearChecklist(); updateFastCalcPreview(); }
+      function generateFastYearChecklist() {
+        const s = sanitizeNum(document.getElementById('fast-range-start').value, 2018), e = sanitizeNum(document.getElementById('fast-range-end').value, 2026);
+        if (e < s || e - s > 50) { showToast('Йиллар оралиғини тўғри киритинг!'); return; }
+        const next = {}; for (let y = s; y <= e; y++) next[y] = fastYearEntries[y] !== undefined ? fastYearEntries[y] : 30;
+        fastYearEntries = next; renderFastYearChecklist(); updateFastCalcPreview();
+      }
+      function renderFastYearChecklist() {
+        const c = document.getElementById('fast-years-list');
+        c.innerHTML = Object.keys(fastYearEntries).sort((a, b) => a - b).map(y => `<div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2 border border-slate-200/70 dark:border-slate-700/70"><span class="text-xs font-bold">${y}</span><div class="flex items-center gap-1.5"><input type="number" min="0" max="30" value="${fastYearEntries[y]}" data-fast-year="${y}" class="w-16 px-2 py-1 rounded-lg bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-600 text-center text-xs font-bold"/><span class="text-[11px] text-slate-400">${tr('кун')}</span></div></div>`).join('');
+        c.querySelectorAll('[data-fast-year]').forEach(i => i.addEventListener('input', () => { fastYearEntries[i.dataset.fastYear] = Math.min(30, sanitizeNum(i.value)); updateFastCalcPreview(); }));
+      }
+      function updateFastCalcPreview() { const s = Object.values(fastYearEntries).reduce((a, v) => a + sanitizeNum(v), 0); document.getElementById('fast-calc-total-preview').textContent = `${s} ${tr('кун')}`; return s; }
+      function applyCalculatedFasts() {
+        const p = getProfile(); if (!p) return;
+        const t = updateFastCalcPreview(), am = document.querySelector('input[name="calcFastApplyMode"]:checked')?.value || 'replace';
+        p.fastYearChecklist = { ...fastYearEntries }; p.items.fast.remaining = am === 'add' ? p.items.fast.remaining + t : t;
+        saveDB(); renderHome(); switchTab('home'); showToast('Қазо рўзалар сақланди!');
+      }
+
+      // Calendar & Log
+      function renderCalendar() {
+        const p = getProfile(); if (!p) return;
+        const today = new Date(), ht = gregorianToHijri(today);
+        document.getElementById('cal-today-gregorian').textContent = `${today.getDate()} ${tr(GREGORIAN_MONTHS[today.getMonth()])} ${today.getFullYear()}, ${tr(WEEKDAYS_FULL[today.getDay()])}`;
+        document.getElementById('cal-today-hijri').textContent = `${ht.day} ${tr(ht.monthName)}, ${ht.year}`;
+        document.getElementById('cal-city-select').value = p.city;
+        const pt = getPrayerTimesData(today, p.city);
+        document.getElementById('time-saharlik').textContent = pt.saharlik;
+        document.getElementById('time-iftorlik').textContent = pt.iftorlik;
+        const curMin = today.getHours() * 60 + today.getMinutes();
+        const items = [['Бомдод', pt.bomdod, pt.raw.fajr], ['Қуёш', pt.quyosh, pt.raw.sunrise], ['Пешин', pt.peshin, pt.raw.dhuhr], ['Аср', pt.asr, pt.raw.asr], ['Шом', pt.shom, pt.raw.maghrib], ['Хуфтон', pt.xufton, pt.raw.isha]];
+        const nextIdx = items.findIndex(([, , m]) => m > curMin);
+        document.getElementById('prayer-times-grid').innerHTML = items.map(([l, v], i) => `<div class="rounded-xl p-2 text-center border ${i === nextIdx ? 'bg-emerald-50 dark:bg-emerald-950/50 border-[#0f5132] text-[#0f5132] dark:text-[#d4af37]' : 'bg-slate-50 dark:bg-slate-800/80 border-slate-200/60 dark:border-slate-700/60'}"><p class="text-[10px] opacity-80">${tr(l)}</p><p class="text-sm font-bold mt-0.5">${v}</p></div>`).join('');
+
+        const fd = new Date(calViewYear, calViewMonth, 1), ld = new Date(calViewYear, calViewMonth + 1, 0), sw = (fd.getDay() + 6) % 7, hf = gregorianToHijri(fd);
+        document.getElementById('cal-month-title').textContent = `${tr(GREGORIAN_MONTHS[calViewMonth])} ${calViewYear}`;
+        document.getElementById('cal-hijri-range').textContent = `${tr(hf.monthName)} ${hf.year}`;
+        const tk = toDateKey(today); let h = '';
+        for (let i = 0; i < sw; i++) h += '<div class="h-11"></div>';
+        for (let d = 1; d <= ld.getDate(); d++) {
+          const cur = new Date(calViewYear, calViewMonth, d), k = toDateKey(cur), hd = gregorianToHijri(cur);
+          const sun = cur.getDay() === 1 || cur.getDay() === 4 || [13, 14, 15].includes(hd.day), isT = k === tk;
+          const lg = p.history[k], hasP = lg && Object.values(lg.prayers || {}).some(v => v > 0), hasF = lg && (lg.fast || 0) > 0;
+          h += `<div class="h-11 rounded-xl flex flex-col items-center justify-center text-xs font-semibold ${isT ? 'bg-[#0f5132] text-white' : sun ? 'bg-amber-50 dark:bg-amber-900/30 border border-[#d4af37]/40' : 'text-slate-700 dark:text-slate-200'}"><span class="leading-none">${d}</span><span class="text-[9px] opacity-65 mt-0.5 leading-none">${hd.day}</span><div class="flex gap-0.5 h-1 mt-0.5">${hasP ? '<span class="w-1 h-1 rounded-full bg-emerald-400"></span>' : ''}${hasF ? '<span class="w-1 h-1 rounded-full bg-[#d4af37]"></span>' : ''}</div></div>`;
+        }
+        document.getElementById('cal-grid').innerHTML = h;
+        renderActivityLog();
+      }
+      function renderActivityLog() {
+        const p = getProfile(), el = document.getElementById('activity-log-list');
+        if (!p?.actionLog?.length) { el.innerHTML = `<p class="text-slate-400 text-center py-4">${tr('Ҳали амаллар тарихи йўқ')}</p>`; return; }
+        el.innerHTML = p.actionLog.map(i => `<div class="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 rounded-xl px-3 py-2"><span class="font-medium">${escapeHtml(tr(i.label))}</span><span class="text-[10px] text-slate-400 shrink-0">${escapeHtml(i.time)}</span></div>`).join('');
+      }
+
+      // Bonus Features: Smart Tasbeh, Goal Slider, Kafforat/Fidya
+      function playClickBeep() {
+        if (!tasbehSound) return;
+        try {
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+          osc.type = 'sine'; osc.frequency.value = tasbehTarget && tasbehCount === tasbehTarget ? 880 : 520;
+          g.gain.setValueAtTime(0.08, audioCtx.currentTime); g.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.08);
+          osc.connect(g); g.connect(audioCtx.destination); osc.start(); osc.stop(audioCtx.currentTime + 0.09);
+        } catch {}
+      }
+      function renderTasbeh() {
+        document.getElementById('tasbeh-active-name').textContent = tr(tasbehActiveName);
+        document.getElementById('tasbeh-count').textContent = tasbehCount;
+        document.getElementById('tasbeh-target-display').textContent = tasbehTarget > 0 ? `/ ${tasbehTarget}` : '/ ∞';
+        document.getElementById('tasbeh-total').textContent = tasbehTotal;
+      }
+      function updateGoalSlider() {
+        const p = getProfile(); if (!p) return;
+        const val = sanitizeNum(document.getElementById('goal-slider').value, 6);
+        document.getElementById('goal-slider-val').textContent = val;
+        p.dailyPlan = val; saveDB();
+        const pRem = getActivePrayers(p).reduce((a, m) => a + p.items[m.key].remaining, 0);
+        const el = document.getElementById('goal-slider-date');
+        if (pRem === 0) el.textContent = tr('Бажарилган!');
+        else {
+          const days = Math.ceil(pRem / Math.max(1, val)), t = new Date(); t.setDate(t.getDate() + days);
+          el.textContent = `${t.getDate()} ${tr(GREGORIAN_MONTHS[t.getMonth()])} ${t.getFullYear()} (${days} ${tr('кун')})`;
+        }
+        document.getElementById('summary-plan-label').textContent = `${val} / ${tr('кун')}`;
+      }
+      function updateKafforatFidya() {
+        const d = sanitizeNum(document.getElementById('kf-days').value, 0);
+        const cost = sanitizeNum(document.getElementById('kf-meal-cost').value, 0);
+        document.getElementById('kf-kafforat-result').textContent = `${d * 61} ${tr('кун')}`;
+        document.getElementById('kf-fidya-result').textContent = `${(d * cost).toLocaleString('ru-RU')} ${tr('сўм')}`;
+      }
+
+      // Auth & Navigation
+      function showAuthScreen(tab = 'select', allowClose = false) {
+        document.getElementById('auth-screen').classList.remove('hidden');
+        document.getElementById('auth-close-btn').classList.toggle('hidden', !allowClose);
+        document.getElementById('auth-pin-prompt').classList.add('hidden');
+        pendingAuthProfileId = null;
+        switchAuthTab(Object.keys(db.profiles).length === 0 ? 'create' : tab);
+        renderAuthProfilesList();
+      }
+      function switchAuthTab(tab) {
+        const isS = tab === 'select';
+        document.getElementById('auth-panel-select').classList.toggle('hidden', !isS);
+        document.getElementById('auth-panel-create').classList.toggle('hidden', isS);
+        document.getElementById('auth-tab-select').className = isS ? 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-[#0f5132] dark:text-[#d4af37] shadow-sm transition' : 'py-2 rounded-lg text-xs font-bold text-slate-500 transition';
+        document.getElementById('auth-tab-create').className = !isS ? 'py-2 rounded-lg text-xs font-bold bg-white dark:bg-slate-700 text-[#0f5132] dark:text-[#d4af37] shadow-sm transition' : 'py-2 rounded-lg text-xs font-bold text-slate-500 transition';
+      }
+      function renderAuthProfilesList() {
+        const l = document.getElementById('auth-profiles-list'), profs = Object.values(db.profiles);
+        if (!profs.length) { l.innerHTML = `<div class="text-center py-6 text-xs text-slate-400">${tr('Ҳали профиль яратилмаган.')}</div>`; return; }
+        l.innerHTML = profs.map(p => `<button type="button" data-select-profile="${p.id}" class="w-full flex items-center gap-3 p-3 rounded-xl border border-slate-200 dark:border-slate-700 hover:bg-emerald-50/60 dark:hover:bg-slate-800 transition text-left btn-press"><div class="w-9 h-9 rounded-full bg-[#0f5132] text-[#d4af37] font-bold flex items-center justify-center text-sm shrink-0">${escapeHtml((p.name || '?')[0].toUpperCase())}</div><div class="min-w-0"><p class="text-sm font-bold truncate">${escapeHtml(p.name)}</p><p class="text-[11px] text-slate-500">${p.prayerMode} ${tr('намоз')} • ${p.pin ? 'PIN' : tr('Очиқ')}</p></div></button>`).join('');
+        l.querySelectorAll('[data-select-profile]').forEach(btn => btn.addEventListener('click', () => {
+          const t = db.profiles[btn.dataset.selectProfile]; if (!t) return;
+          if (t.pin) { pendingAuthProfileId = t.id; document.getElementById('auth-pin-input').value = ''; document.getElementById('auth-pin-error').classList.add('hidden'); document.getElementById('auth-pin-prompt').classList.remove('hidden'); }
+          else activateProfile(t.id);
+        }));
+      }
+      function activateProfile(id) {
+        if (!db.profiles[id]) return; db.activeProfileId = id; saveDB();
+        document.getElementById('auth-screen').classList.add('hidden');
+        applyTheme(); syncProfileUI(); renderHome(); renderCalendar(); loadFastChecklistFromProfile(); updateGoalSlider(); switchTab('home');
+      }
+      function syncProfileUI() {
+        const p = getProfile(); if (!p) return;
+        const av = (p.name || 'П')[0].toUpperCase();
+        document.getElementById('header-user-name').textContent = p.name;
+        document.getElementById('sidebar-user-name').textContent = p.name;
+        document.getElementById('sidebar-avatar').textContent = av;
+        document.getElementById('setting-user-name').textContent = p.name;
+        document.getElementById('setting-avatar').textContent = av;
+        document.getElementById('setting-user-meta').textContent = `${p.gender === 'female' ? tr('Аёл') : tr('Эркак')} • ${p.prayerMode} ${tr('намоз')}`;
+        document.getElementById('greeting-text').textContent = `${tr('Ассалому алайкум')}, ${p.name}!`;
+        document.getElementById('goal-slider').value = String(p.dailyPlan || p.prayerMode);
+        document.querySelectorAll('input[name="prayerMode"]').forEach(r => r.checked = Number(r.value) === p.prayerMode);
+        document.getElementById('calc-excused-toggle').checked = p.gender === 'female';
+        document.getElementById('calc-excused-body').classList.toggle('hidden', p.gender !== 'female');
+      }
+      function switchTab(tab) {
+        ['home', 'calc', 'calendar', 'guide', 'bonus', 'settings'].forEach(t => document.getElementById(`tab-${t}`).classList.toggle('hidden', t !== tab));
+        document.querySelectorAll('.nav-btn-mob').forEach(b => {
+          const a = b.dataset.tab === tab;
+          b.className = a ? 'nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl text-[#0f5132] dark:text-[#d4af37] bg-emerald-50 dark:bg-slate-800 transition' : 'nav-btn-mob flex flex-col items-center justify-center py-1 rounded-xl text-slate-500 dark:text-slate-400 transition';
+        });
+        document.querySelectorAll('.nav-btn-side').forEach(b => {
+          const a = b.dataset.tab === tab;
+          b.className = a ? 'nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-bold bg-emerald-50 dark:bg-slate-800 text-[#0f5132] dark:text-[#d4af37] transition' : 'nav-btn-side w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-semibold text-slate-600 dark:text-slate-400 hover:bg-slate-50 dark:hover:bg-slate-800/60 transition';
+        });
+        if (tab === 'calendar') renderCalendar();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
+      window.switchTab = switchTab;
+
+      function downloadJSON(data, filename) {
+        const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob), a = document.createElement('a');
+        a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+      }
+
+      function init() {
+        applyScriptToStaticDOM();
+        const now = new Date(), hn = gregorianToHijri(now);
+        const dual = `${now.getDate()} ${tr(GREGORIAN_MONTHS[now.getMonth()])} • ${hn.day} ${tr(hn.monthName)}`;
+        document.getElementById('header-date').textContent = dual;
+        document.getElementById('sidebar-date').textContent = dual;
+
+        ['header-script-btn', 'sidebar-script-btn', 'setting-script-btn'].forEach(id => document.getElementById(id).addEventListener('click', toggleScript));
+        ['theme-toggle-top', 'sidebar-theme-btn', 'setting-theme-btn'].forEach(id => document.getElementById(id).addEventListener('click', toggleTheme));
+        document.querySelectorAll('.nav-btn-mob, .nav-btn-side').forEach(b => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+
+        document.getElementById('auth-tab-select').addEventListener('click', () => switchAuthTab('select'));
+        document.getElementById('auth-tab-create').addEventListener('click', () => switchAuthTab('create'));
+        document.getElementById('auth-close-btn').addEventListener('click', () => document.getElementById('auth-screen').classList.add('hidden'));
+        document.getElementById('auth-pin-submit').addEventListener('click', () => {
+          const val = document.getElementById('auth-pin-input').value.trim(), t = db.profiles[pendingAuthProfileId];
+          if (t && t.pin === val) activateProfile(t.id);
+          else { const e = document.getElementById('auth-pin-error'); e.textContent = tr('PIN-код нотўғри!'); e.classList.remove('hidden'); }
+        });
+        document.getElementById('auth-panel-create').addEventListener('submit', e => {
+          e.preventDefault();
+          const name = document.getElementById('reg-name').value.trim(), gender = document.getElementById('reg-gender').value;
+          const pin = document.getElementById('reg-pin').value.trim(), mode = document.querySelector('input[name="regMode"]:checked')?.value || '6';
+          if (!name) return; if (pin && !/^\d{4}$/.test(pin)) { showToast('PIN-код 4 рақам бўлиши керак!'); return; }
+          const prof = createDefaultProfileData(name, pin, gender, mode); db.profiles[prof.id] = prof;
+          document.getElementById('reg-name').value = ''; document.getElementById('reg-pin').value = ''; activateProfile(prof.id);
+        });
+        ['header-profile-btn', 'sidebar-profile-btn', 'btn-switch-profile'].forEach(id => document.getElementById(id).addEventListener('click', () => showAuthScreen('select', true)));
+
+        document.getElementById('btn-complete-full-day').addEventListener('click', completeOneFullDay);
+        document.getElementById('btn-undo-action').addEventListener('click', undoLastAction);
+        document.getElementById('btn-toggle-safar').addEventListener('click', () => {
+          document.getElementById('safar-container').classList.toggle('hidden');
+          document.getElementById('safar-chevron').classList.toggle('rotate-180');
+        });
+
+        document.getElementById('calc-method-duration').addEventListener('click', () => setCalcMethod('duration'));
+        document.getElementById('calc-method-range').addEventListener('click', () => setCalcMethod('range'));
+        document.getElementById('calc-excused-toggle').addEventListener('change', e => { document.getElementById('calc-excused-body').classList.toggle('hidden', !e.target.checked); updateCalcPrayerPreview(); });
+        ['calc-years','calc-months','calc-days','calc-start-year','calc-end-year','calc-excused-days'].forEach(id => document.getElementById(id).addEventListener('input', updateCalcPrayerPreview));
+        document.getElementById('calc-apply-prayers-btn').addEventListener('click', applyCalculatedPrayers);
+        document.getElementById('btn-generate-fast-years').addEventListener('click', generateFastYearChecklist);
+        document.getElementById('calc-apply-fasts-btn').addEventListener('click', applyCalculatedFasts);
+
+        document.getElementById('cal-city-select').addEventListener('change', e => { const p = getProfile(); if (!p) return; p.city = e.target.value; saveDB(); renderCalendar(); renderMakruhBanner(); });
+        document.getElementById('cal-prev').addEventListener('click', () => { calViewMonth--; if (calViewMonth < 0) { calViewMonth = 11; calViewYear--; } renderCalendar(); });
+        document.getElementById('cal-next').addEventListener('click', () => { calViewMonth++; if (calViewMonth > 11) { calViewMonth = 0; calViewYear++; } renderCalendar(); });
+
+        // Tasbeh & Bonus
+        document.querySelectorAll('.zikr-preset').forEach(b => b.addEventListener('click', () => {
+          tasbehActiveName = b.dataset.zikr; tasbehCount = 0;
+          document.querySelectorAll('.zikr-preset').forEach(x => x.className = 'zikr-preset px-3 py-1.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300');
+          b.className = 'zikr-preset px-3 py-1.5 rounded-xl text-xs font-bold bg-[#0f5132] text-white';
+          renderTasbeh();
+        }));
+        document.querySelectorAll('.tasbeh-target').forEach(b => b.addEventListener('click', () => {
+          tasbehTarget = Number(b.dataset.target); tasbehCount = 0;
+          document.querySelectorAll('.tasbeh-target').forEach(x => x.className = 'tasbeh-target px-2.5 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 font-bold');
+          b.className = 'tasbeh-target px-2.5 py-1 rounded-lg bg-[#d4af37] text-slate-950 font-bold';
+          renderTasbeh();
+        }));
+        document.getElementById('tasbeh-tap-btn').addEventListener('click', () => {
+          tasbehCount++; tasbehTotal++;
+          if (tasbehVib && navigator.vibrate) navigator.vibrate(tasbehTarget > 0 && tasbehCount === tasbehTarget ? [60, 40, 60] : 20);
+          playClickBeep();
+          if (tasbehTarget > 0 && tasbehCount >= tasbehTarget) { showToast(`${tasbehTarget} та зикр бажарилди!`); tasbehCount = 0; }
+          renderTasbeh();
+        });
+        document.getElementById('tasbeh-reset-btn').addEventListener('click', () => { tasbehCount = 0; tasbehTotal = 0; renderTasbeh(); });
+        document.getElementById('tasbeh-vib-toggle').addEventListener('click', e => { tasbehVib = !tasbehVib; e.target.textContent = tasbehVib ? '📳 ON' : '📳 OFF'; });
+        document.getElementById('tasbeh-sound-toggle').addEventListener('click', e => { tasbehSound = !tasbehSound; e.target.textContent = tasbehSound ? '🔊 ON' : '🔇 OFF'; });
+        document.getElementById('goal-slider').addEventListener('input', updateGoalSlider);
+        ['kf-days', 'kf-meal-cost'].forEach(id => document.getElementById(id).addEventListener('input', updateKafforatFidya));
+        renderTasbeh(); updateKafforatFidya();
+
+        // Settings
+        document.querySelectorAll('input[name="prayerMode"]').forEach(r => r.addEventListener('change', e => {
+          const p = getProfile(); if (!p) return; p.prayerMode = Number(e.target.value); saveDB(); syncProfileUI(); renderHome(); updateCalcPrayerPreview(); updateGoalSlider();
+        }));
+        document.getElementById('btn-export-single').addEventListener('click', () => { const p = getProfile(); if (!p) return; downloadJSON({ type: 'qazo_v4_single', profile: p }, `qazo-${p.name}.json`); });
+        document.getElementById('btn-export-all').addEventListener('click', () => downloadJSON({ type: 'qazo_v4_all', profiles: db.profiles }, `qazo-all-profiles.json`));
+        document.getElementById('input-import').addEventListener('change', e => {
+          const file = e.target.files[0]; if (!file) return;
+          const r = new FileReader(); r.onload = ev => {
+            try {
+              const d = JSON.parse(ev.target.result);
+              if (d.type === 'qazo_v4_all' && d.profiles) { db.profiles = { ...db.profiles, ...d.profiles }; db.activeProfileId = db.activeProfileId || Object.keys(db.profiles)[0]; }
+              else if (d.type === 'qazo_v4_single' && d.profile?.id) { db.profiles[d.profile.id] = d.profile; db.activeProfileId = d.profile.id; }
+              else throw new Error();
+              saveDB(); activateProfile(db.activeProfileId); showToast('Тикланди!');
+            } catch { showToast('Файл формати нотўғри!'); }
+          }; r.readAsText(file); e.target.value = '';
+        });
+        document.getElementById('btn-reset-profile').addEventListener('click', () => {
+          const p = getProfile(); if (!p) return;
+          openModal({ title: 'Диққат!', bodyHtml: `<b>${escapeHtml(p.name)}</b> ${tr('профилидаги маълумотлар тозалансинми?')}`, confirmText: 'Тозалаш', isDanger: true, onConfirm: () => {
+            const f = createDefaultProfileData(p.name, p.pin, p.gender, p.prayerMode); f.id = p.id; f.city = p.city; f.darkMode = p.darkMode;
+            db.profiles[p.id] = f; saveDB(); activateProfile(p.id); showToast('Тозаланди');
+          }});
+        });
+        document.getElementById('btn-delete-profile').addEventListener('click', () => {
+          const p = getProfile(); if (!p) return;
+          openModal({ title: 'Профилни ўчириш', bodyHtml: `<b>${escapeHtml(p.name)}</b> ${tr('профилини ўчирмоқчимисиз?')}`, confirmText: 'Ўчириш', isDanger: true, onConfirm: () => {
+            delete db.profiles[p.id]; const ids = Object.keys(db.profiles); db.activeProfileId = ids[0] || null; saveDB();
+            if (db.activeProfileId) activateProfile(db.activeProfileId); else showAuthScreen('create', false);
+          }});
+        });
+
+        if (!getProfile()) showAuthScreen(Object.keys(db.profiles).length > 0 ? 'select' : 'create', false);
+        else { applyTheme(); syncProfileUI(); renderHome(); renderCalendar(); loadFastChecklistFromProfile(); updateGoalSlider(); switchTab('home'); }
+      }
+
+      window.addEventListener('DOMContentLoaded', init);
+    })();
+  </script>
+</body>
+</html>
