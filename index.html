@@ -6,6 +6,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>Қазо Намоз ва Рўза Трекер v4.0</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
     tailwind.config = {
@@ -1346,6 +1347,18 @@
       window.switchTab = switchTab;
 
       function downloadJSON(data, filename) {
+        const tgApp = window.Telegram && window.Telegram.WebApp;
+        if (tgApp && tgApp.initData) {
+          const text = JSON.stringify(data, null, 2);
+          const copy = () => navigator.clipboard.writeText(text)
+            .then(() => showToast('Нусха олинди — Telegram\'да Сақланган хабарларга ташланг'))
+            .catch(() => showToast('Экспорт бўлмади — браузерда очиб экспорт қилинг'));
+          const file = new File([text], filename, { type: 'application/json' });
+          if (navigator.canShare && navigator.canShare({ files: [file] }))
+            navigator.share({ files: [file] }).catch(e => { if (e.name !== 'AbortError') copy(); });
+          else copy();
+          return;
+        }
         const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
         const url = URL.createObjectURL(blob), a = document.createElement('a');
         a.href = url; a.download = filename; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
@@ -1477,9 +1490,9 @@
 </div>
 
 <!-- Кириш / Рўйхатдан ўтиш ойнаси -->
-<div id="authModal" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:10000;align-items:center;justify-content:center;padding:16px;">
+<div id="authModal" style="display:flex;position:fixed;inset:0;background:#0b2e26;z-index:10000;overflow-y:auto;align-items:center;justify-content:center;padding:16px;">
   <div style="background:#103c32;color:#fff;padding:20px;border-radius:12px;border:1px solid #d4af37;width:100%;max-width:340px;font-family:sans-serif;">
-    <h3 style="margin:0 0 12px;color:#f4d06f;">Булутли аккаунт (Firebase)</h3>
+    <h3 style="margin:0 0 12px;color:#f4d06f;">🔒 Қазо Трекерга кириш</h3>
     <input id="authEmail" type="email" placeholder="Email (масалан: name@gmail.com)" style="width:100%;padding:10px;margin-bottom:10px;border-radius:6px;border:none;box-sizing:border-box;">
     <input id="authPass" type="password" placeholder="Пароль (камида 6 белги)" style="width:100%;padding:10px;margin-bottom:12px;border-radius:6px;border:none;box-sizing:border-box;">
     <div id="authErr" style="color:#ff8a8a;font-size:12px;margin-bottom:8px;"></div>
@@ -1487,13 +1500,13 @@
       <button id="btnDoLogin" style="flex:1;background:#d4af37;color:#0b2e26;border:none;padding:10px;border-radius:6px;font-weight:bold;cursor:pointer;">Кириш</button>
       <button id="btnDoReg" style="flex:1;background:#1d6f5c;color:#fff;border:1px solid #d4af37;padding:10px;border-radius:6px;cursor:pointer;">Рўйхатдан ўтиш</button>
     </div>
-    <button id="btnCloseAuth" style="width:100%;margin-top:8px;background:transparent;color:#ccc;border:none;padding:6px;cursor:pointer;">Ёпиш</button>
+    <button id="btnReset" type="button" style="width:100%;margin-top:8px;background:transparent;color:#ccc;border:none;padding:6px;cursor:pointer;">Паролни унутдим</button>
   </div>
 </div>
 
 <script type="module">
   import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
-  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+  import { getAuth, signInWithEmailAndPassword, createUserWithEmailAndPassword, onAuthStateChanged, signOut, sendPasswordResetEmail } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
   import { getFirestore, doc, setDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
   const firebaseConfig = {
@@ -1509,6 +1522,14 @@
   const app = initializeApp(firebaseConfig);
   const auth = getAuth(app);
   const db = getFirestore(app);
+
+  // Telegram Mini App
+  const tg = window.Telegram && window.Telegram.WebApp;
+  if (tg && tg.initData) {
+    tg.ready(); tg.expand();
+    if (tg.isVersionAtLeast('6.1')) { tg.setHeaderColor('#0b2e26'); tg.setBackgroundColor('#0b2e26'); }
+    if (tg.isVersionAtLeast('7.7')) tg.disableVerticalSwipes();
+  }
 
   // PWA рўйхатдан ўтказиш
   if ('serviceWorker' in navigator) {
@@ -1538,30 +1559,56 @@
 
   let currentUser = null;
 
+  const $ = id => document.getElementById(id);
+  const emailIn = $('authEmail'), passIn = $('authPass');
+  emailIn.value = localStorage.getItem('qazo_email') || '';
+  const errText = e => ({
+    'auth/invalid-credential': 'Email ёки парол нотўғри',
+    'auth/wrong-password': 'Парол нотўғри',
+    'auth/user-not-found': 'Бундай аккаунт йўқ',
+    'auth/invalid-email': 'Email нотўғри ёзилган',
+    'auth/missing-password': 'Паролни ёзинг',
+    'auth/weak-password': 'Парол камида 6 белги бўлсин',
+    'auth/email-already-in-use': 'Бу email рўйхатдан ўтган — «Кириш» ни босинг',
+    'auth/too-many-requests': 'Кўп уринилди. Бироздан кейин қайта урининг',
+    'auth/network-request-failed': 'Интернет йўқ'
+  })[e.code] || ('Хато: ' + (e.code || e.message));
+
   btnAuth.onclick = () => {
-    if (currentUser) {
-      if (confirm('Аккаунтдан чиқасизми?')) signOut(auth);
-    } else {
-      errEl.textContent = '';
-      modal.style.display = 'flex';
-    }
-  };
-  document.getElementById('btnCloseAuth').onclick = () => modal.style.display = 'none';
-
-  document.getElementById('btnDoLogin').onclick = async () => {
-    errEl.textContent = '';
-    try {
-      await signInWithEmailAndPassword(auth, authEmail.value.trim(), authPass.value);
-      modal.style.display = 'none';
-    } catch (e) { errEl.textContent = 'Кириб бўлмади: ' + e.code; }
+    const out = () => signOut(auth).then(() => location.reload());
+    if (tg && tg.initData && tg.isVersionAtLeast('6.2')) tg.showConfirm('Аккаунтдан чиқасизми?', ok => ok && out());
+    else if (confirm('Аккаунтдан чиқасизми?')) out();
   };
 
-  document.getElementById('btnDoReg').onclick = async () => {
-    errEl.textContent = '';
+  let busy = false;
+  async function enter(action) {
+    if (busy) return;
+    busy = true; errEl.textContent = 'Текширилмоқда...';
     try {
-      await createUserWithEmailAndPassword(auth, authEmail.value.trim(), authPass.value);
+      const { user } = await action(auth, emailIn.value.trim(), passIn.value);
+      localStorage.setItem('qazo_email', user.email);
+      currentUser = user; ready = false;
+      const owner = localStorage.getItem('qazo_owner');
+      try { await sync(); }
+      catch (e) {
+        // бошқа одамнинг маълумоти очилиб қолмасин
+        if (owner && owner !== user.uid) throw e;
+        failed(e);
+      }
+      showUser(user);
+      passIn.value = ''; errEl.textContent = '';
       modal.style.display = 'none';
-    } catch (e) { errEl.textContent = 'Рўйхатдан ўтиб бўлмади: ' + e.code; }
+    } catch (e) { errEl.textContent = errText(e); }
+    busy = false;
+  }
+  $('btnDoLogin').onclick = () => enter(signInWithEmailAndPassword);
+  $('btnDoReg').onclick = () => enter(createUserWithEmailAndPassword);
+  passIn.addEventListener('keydown', e => { if (e.key === 'Enter') enter(signInWithEmailAndPassword); });
+  $('btnReset').onclick = async () => {
+    try {
+      await sendPasswordResetEmail(auth, emailIn.value.trim());
+      errEl.textContent = 'Тиклаш хати юборилди (Спам папкасини ҳам қаранг)';
+    } catch (e) { errEl.textContent = errText(e); }
   };
 
   let ready = false, timer = null;
@@ -1615,12 +1662,13 @@
   fab.onclick = () => showBar(true);
   showBar(false);
 
+  function showUser(user) {
+    btnAuth.textContent = 'Чиқиш';
+    btnSync.style.display = 'inline-block';
+    if (ready) statusEl.textContent = user.email;
+  }
   onAuthStateChanged(auth, user => {
-    currentUser = user; ready = false; clearTimeout(timer);
-    btnAuth.textContent = user ? 'Чиқиш' : 'Кириш / Рўйхатдан ўтиш';
-    btnSync.style.display = user ? 'inline-block' : 'none';
-    statusEl.textContent = user ? user.email : 'Булутга уланмаган';
-    if (user) sync().catch(failed);
+    if (user && !emailIn.value) emailIn.value = user.email;
   });
 </script>
 </body>
